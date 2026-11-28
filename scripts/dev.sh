@@ -216,10 +216,11 @@ configure_project() {
 
     local cmake_args=()
     if [[ "$(uname -s)" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
-        local qt_prefix exiv2_prefix mpv_prefix
+        local qt_prefix exiv2_prefix mpv_prefix libarchive_prefix
         qt_prefix="$(brew --prefix qt 2>/dev/null || true)"
         exiv2_prefix="$(brew --prefix exiv2 2>/dev/null || true)"
         mpv_prefix="$(brew --prefix mpv 2>/dev/null || true)"
+        libarchive_prefix="$(brew --prefix libarchive 2>/dev/null || true)"
 
         if [[ -n "$qt_prefix" && -d "$qt_prefix" ]]; then
             PATH="$qt_prefix/bin:$PATH"
@@ -229,6 +230,12 @@ configure_project() {
         fi
         if [[ -n "$exiv2_prefix" && -n "$mpv_prefix" ]]; then
             export PKG_CONFIG_PATH="$exiv2_prefix/lib/pkgconfig:$mpv_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+        fi
+        # libarchive is installed by mpv but is keg-only on macOS. Modern
+        # pkgconf resolves dependency names through this path, not absolute
+        # Requires.private entries (the former Homebrew mpv workaround).
+        if [[ -n "$libarchive_prefix" ]]; then
+            export PKG_CONFIG_PATH="$libarchive_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         fi
     fi
 

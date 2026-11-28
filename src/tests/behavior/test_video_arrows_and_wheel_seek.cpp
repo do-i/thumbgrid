@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 do-i and thumbgrid contributors
+// Part of thumbgrid, a fork of easymodo/qimgv (GPLv3).
+
 #include "support/thumbgrid_test_support.h"
 
 #include <clocale>
@@ -75,20 +79,20 @@ void VideoArrowsAndWheelSeekTest::arrowsAndWheelSeekInAVideo() {
     auto player = viewerWidget->findChild<VideoPlayer *>();
     QVERIFY(player);
     player->setPaused(true);
-    player->seek(20);
     int position = -1;
     connect(player, &VideoPlayer::positionChanged, this, [&](int value) { position = value; });
-    QTRY_COMPARE(position, 20);
+    player->seek(20000); // VideoPlayer positions are milliseconds.
+    QTRY_COMPARE(position, 20000);
 
     QTest::keyClick(viewerWidget, Qt::Key_Right);
-    QTRY_VERIFY2(position >= 28, "Right should seek the video forward.");
+    QTRY_VERIFY2(position >= 28000, "Right should seek the video forward.");
     QTest::keyClick(viewerWidget, Qt::Key_Left);
-    QTRY_VERIFY2(position <= 22, "Left should seek the video back.");
+    QTRY_VERIFY2(position <= 22000, "Left should seek the video back.");
     // the wheel seeks like mpv's and a slider's: up forward, down back
     actionManager->invokeAction("scrollOrPrevImage");
-    QTRY_VERIFY2(position >= 28, "The wheel up should seek the video forward.");
+    QTRY_VERIFY2(position >= 28000, "The wheel up should seek the video forward.");
     actionManager->invokeAction("scrollOrNextImage");
-    QTRY_VERIFY2(position <= 22, "The wheel down should seek the video back.");
+    QTRY_VERIFY2(position <= 22000, "The wheel down should seek the video back.");
     QVERIFY2(window->windowTitle().contains("b-clip.mp4"), "Seeking must not change file.");
 
     // set back to changing file, Right opens the next one
