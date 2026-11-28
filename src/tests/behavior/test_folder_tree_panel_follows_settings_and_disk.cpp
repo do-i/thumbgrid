@@ -9,6 +9,7 @@
 
 #include <QSignalSpy>
 #include <QSplitter>
+#include <QSplitterHandle>
 
 class FolderTreePanelFollowsSettingsTest : public QObject {
     Q_OBJECT
@@ -16,6 +17,7 @@ class FolderTreePanelFollowsSettingsTest : public QObject {
 private slots:
     void initTestCase();
     void anUnrelatedSettingKeepsThePanelWidth();
+    void thePanelShrinksToZeroAndKeepsItsHandle();
     void theFolderIconIsRetintedOnlyForANewColour();
     void aFolderCreatedOnDiskAppearsInTheTree();
 
@@ -44,6 +46,34 @@ void FolderTreePanelFollowsSettingsTest::anUnrelatedSettingKeepsThePanelWidth() 
     settings->setPlacesPanelWidth(300);
     settings->sendChangeNotification();
     QCOMPARE(splitter->sizes().at(0), 300);
+}
+
+void FolderTreePanelFollowsSettingsTest::thePanelShrinksToZeroAndKeepsItsHandle() {
+    auto splitter = mFixture.folderView()->findChild<QSplitter *>("splitter");
+    QVERIFY2(splitter != nullptr, "The places panel splitter should exist.");
+
+    auto handle = splitter->handle(1);
+    const int expandedHandleWidth = handle->width();
+    QCOMPARE(expandedHandleWidth, 10);
+    QCOMPARE(handle->cursor().shape(), Qt::ArrowCursor);
+    auto panel = mFixture.folderView()->findChild<QWidget *>("placesPanel");
+    QVERIFY(panel != nullptr);
+    QCOMPARE(panel->layout()->contentsMargins().right(), 0);
+    const QImage expandedGrip = handle->grab().toImage();
+
+    settings->setPlacesPanelWidth(0);
+    settings->sendChangeNotification();
+    QCOMPARE(splitter->sizes().at(0), 0);
+    QVERIFY2(splitter->handle(1)->isVisible(), "The handle should stay grabbable at zero width.");
+    QCOMPARE(splitter->handle(1)->width(), splitter->handleWidth());
+    QCOMPARE(handle->width(), expandedHandleWidth);
+    QCOMPARE(handle->cursor().shape(), Qt::ArrowCursor);
+    QVERIFY2(handle->grab().toImage() != expandedGrip, "The triangle should flip when the panel reaches zero width.");
+
+    settings->setPlacesPanelWidth(300);
+    settings->sendChangeNotification();
+    QCOMPARE(splitter->sizes().at(0), 300);
+    QCOMPARE(handle->grab().toImage(), expandedGrip);
 }
 
 void FolderTreePanelFollowsSettingsTest::theFolderIconIsRetintedOnlyForANewColour() {

@@ -446,7 +446,7 @@
        <number>0</number>
       </property>
       <item>
-       <widget class="QSplitter" name="splitter">
+       <widget class="GripSplitter" name="splitter">
         <property name="styleClass" stdset="0">
          <string notr="true">FolderViewSplitter</string>
         </property>
@@ -454,23 +454,17 @@
          <enum>Qt::Horizontal</enum>
         </property>
         <property name="handleWidth">
-         <number>6</number>
+         <number>10</number>
         </property>
         <property name="childrenCollapsible">
          <bool>false</bool>
         </property>
         <widget class="QWidget" name="placesPanel" native="true">
          <property name="sizePolicy">
-          <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+          <sizepolicy hsizetype="Ignored" vsizetype="Preferred">
            <horstretch>0</horstretch>
            <verstretch>0</verstretch>
           </sizepolicy>
-         </property>
-         <property name="minimumSize">
-          <size>
-           <width>260</width>
-           <height>0</height>
-          </size>
          </property>
          <property name="styleClass" stdset="0">
           <string notr="true">PlacesPanel</string>
@@ -489,7 +483,7 @@
            <number>7</number>
           </property>
           <property name="rightMargin">
-           <number>6</number>
+           <number>0</number>
           </property>
           <property name="bottomMargin">
            <number>0</number>
@@ -757,6 +751,12 @@
   </layout>
  </widget>
  <customwidgets>
+  <customwidget>
+   <class>GripSplitter</class>
+   <extends>QSplitter</extends>
+   <header>gui/customwidgets/gripsplitter.h</header>
+   <container>1</container>
+  </customwidget>
   <customwidget>
    <class>ClickableLabel</class>
    <extends>QLabel</extends>

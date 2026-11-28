@@ -1090,7 +1090,7 @@ BookmarksItem[highlighted="true"] {
 [styleClass="PlacesPanel"] {
     background-color: %folderview%;
     border-right: 1px solid %folderview_hc%;
-    margin-right: 6px;
+    margin-right: 0;
 }
 
 [styleClass="PanelSectionHeader"] {
@@ -1120,9 +1120,6 @@ BookmarksItem[highlighted="true"] {
 }
 
 /*----------------------------------------------------------------------------*/
-[styleClass="FolderViewSplitter"]::handle {
-    background-color: %folderview%;
-}
 /*----------------------------------------------------------------------------*/
 [styleClass="VideoPlayerInitProxy"] QLabel {
     color: #BB0000;
