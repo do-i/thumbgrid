@@ -18,17 +18,15 @@ find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(Mpv REQUIRED IMPORTED_TARGET mpv)
 # FindPkgConfig can report a module as found even when retrieving its flags
-# fails. Refuse to build a plugin without libmpv, especially on platforms that
-# permit unresolved symbols in modules and would only fail when loading it.
-execute_process(
-    COMMAND ${PKG_CONFIG_EXECUTABLE} ${PKG_CONFIG_ARGN} --cflags --libs mpv
-    RESULT_VARIABLE MPV_FLAGS_RESULT
-    OUTPUT_QUIET
-    ERROR_VARIABLE MPV_FLAGS_ERROR)
-if(NOT MPV_FLAGS_RESULT EQUAL 0)
+# fails, leaving the flag variables empty. Refuse to build a plugin without
+# libmpv, especially on platforms that permit unresolved symbols in modules
+# and would only fail when loading it. (Checking the result rather than
+# re-running pkg-config keeps the CMAKE_PREFIX_PATH search FindPkgConfig adds.)
+if(NOT Mpv_LINK_LIBRARIES)
     message(FATAL_ERROR
-        "Cannot resolve mpv compiler/linker flags: ${MPV_FLAGS_ERROR}\n"
-        "Ensure mpv's dependency pkg-config directories are in PKG_CONFIG_PATH. "
+        "pkg-config found mpv but could not resolve its linker flags.\n"
+        "Run '${PKG_CONFIG_EXECUTABLE} --libs mpv' to see which dependency is "
+        "missing, and add its pkg-config directory to PKG_CONFIG_PATH. "
         "For Homebrew builds, use scripts/dev.sh build.")
 endif()
 

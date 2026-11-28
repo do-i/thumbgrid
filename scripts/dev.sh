@@ -231,9 +231,8 @@ configure_project() {
         if [[ -n "$exiv2_prefix" && -n "$mpv_prefix" ]]; then
             export PKG_CONFIG_PATH="$exiv2_prefix/lib/pkgconfig:$mpv_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         fi
-        # libarchive is installed by mpv but is keg-only on macOS. Modern
-        # pkgconf resolves dependency names through this path, not absolute
-        # Requires.private entries (the former Homebrew mpv workaround).
+        # libarchive is installed by mpv but is keg-only on macOS, and
+        # pkgconf 3.x must find mpv's Requires.private entries on this path.
         if [[ -n "$libarchive_prefix" ]]; then
             export PKG_CONFIG_PATH="$libarchive_prefix/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
         fi
