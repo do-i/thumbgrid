@@ -120,6 +120,17 @@ jobs:
       - name: Deploy Qt runtime
         run: macdeployqt build/src/thumbgrid.app -verbose=2
 
+      # macdeployqt copies every Homebrew Qt plugin of a used category but not
+      # the frameworks these two need (QtPdf, QtVirtualKeyboard), so they could
+      # never load on a user's Mac. thumbgrid excludes PDF app-wide (export
+      # uses QPdfWriter from QtGui) and has no use for an on-screen keyboard.
+      - name: Remove Qt plugins whose frameworks are not deployed
+        run: |
+          plugins="build/src/thumbgrid.app/Contents/PlugIns"
+          rm -f "$plugins/imageformats/libqpdf.dylib" \
+                "$plugins/platforminputcontexts/libqtvirtualkeyboardplugin.dylib"
+          rmdir "$plugins/platforminputcontexts" 2>/dev/null || true
+
       - name: Fix bundled library references
         run: |
           app="build/src/thumbgrid.app"
