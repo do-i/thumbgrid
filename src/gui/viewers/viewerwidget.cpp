@@ -312,8 +312,9 @@ bool ViewerWidget::showAnimation(const std::shared_ptr<QMovie>& movie) {
 bool ViewerWidget::showVideo(QString file) {
     stopPlayback();
     enableVideoPlayer();
-    // every file starts without a clip and with loop off
+    // every file starts without a clip
     videoClip.reset();
+    videoClip.setLoop(mLoopAllowed && mRememberedLoop.value_or(mLoopByDefault));
     mVideoPosition = 0;
     applyVideoClip();
     videoPlayer->showVideo(std::move(file));
@@ -517,8 +518,11 @@ void ViewerWidget::setClipEnd() {
 }
 
 void ViewerWidget::toggleVideoLoop() {
-    if(currentWidget == VIDEOPLAYER)
-        videoClip.toggleLoop();
+    if(currentWidget != VIDEOPLAYER)
+        return;
+    videoClip.toggleLoop();
+    if(mRememberLoop)
+        mRememberedLoop = videoClip.loop();
 }
 
 // mpv A-B loops a looping clip; a non-looping clip stops in onVideoPositionChanged()
@@ -785,6 +789,10 @@ void ViewerWidget::readSettings() {
     mImageScrolling = settings->imageScrolling();
     mCursorHideDelayMs = settings->cursorHideDelay();
     videoControls->onVideoMuted(!settings->playVideoSounds());
+    mLoopByDefault = settings->videoLoopByDefault();
+    mRememberLoop = settings->rememberVideoLoop();
+    if(!mRememberLoop)
+        mRememberedLoop.reset();
     updateVideoControlsVisibility();
     if(settings->clickableEdges()) {
         imageViewer->viewport()->installEventFilter(this);
@@ -800,6 +808,7 @@ void ViewerWidget::readSettings() {
 
 // the slideshow turns looping off; a video's own loop button is left alone
 void ViewerWidget::setLoopPlayback(bool mode) {
+    mLoopAllowed = mode;
     imageViewer->setLoopPlayback(mode);
     if(!mode)
         videoClip.setLoop(false);

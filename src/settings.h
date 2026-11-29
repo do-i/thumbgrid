@@ -336,6 +336,10 @@ public:
 
     bool videoPlayback();
     void setVideoPlayback(bool mode);
+    bool videoLoopByDefault();
+    void setVideoLoopByDefault(bool mode);
+    bool rememberVideoLoop();
+    void setRememberVideoLoop(bool mode);
 
     // [General]/theme pointer: "system", "custom" or a preset name
     int selectedThemeTid();

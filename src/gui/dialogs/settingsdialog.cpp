@@ -836,6 +836,8 @@ void SettingsDialog::setupSidebar() {
 void SettingsDialog::readSettings() {
     ui->loopSlideshowCheckBox->setChecked(settings->loopSlideshow());
     ui->videoPlaybackCheckBox->setChecked(settings->videoPlayback());
+    ui->loopVideosCheckBox->setChecked(settings->videoLoopByDefault());
+    ui->rememberVideoLoopCheckBox->setChecked(settings->rememberVideoLoop());
     ui->videoPlaybackGroupContents->setEnabled(settings->videoPlayback());
     ui->playSoundsCheckBox->setChecked(settings->playVideoSounds());
     ui->showControlsCheckBox->setChecked(settings->showVideoControls());
@@ -1000,6 +1002,8 @@ void SettingsDialog::saveSettings() {
     settings->setLanguage(langs.key(ui->langComboBox->currentText()));
 
     settings->setVideoPlayback(ui->videoPlaybackCheckBox->isChecked());
+    settings->setVideoLoopByDefault(ui->loopVideosCheckBox->isChecked());
+    settings->setRememberVideoLoop(ui->rememberVideoLoopCheckBox->isChecked());
     settings->setPlayVideoSounds(ui->playSoundsCheckBox->isChecked());
     settings->setShowVideoControls(ui->showControlsCheckBox->isChecked());
     settings->setVideoHardwareDecoding(ui->hardwareDecodingCheckBox->isChecked());

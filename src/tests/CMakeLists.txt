@@ -800,6 +800,14 @@ add_test(
     COMMAND thumbgrid_video_clip_playback_test
 )
 
+thumbgrid_add_behavior_test(thumbgrid_video_loop_default_test
+    behavior/test_video_loop_default_and_remembered_choice.cpp
+)
+add_test(
+    NAME "A new video loops as configured, or as the user last chose, and never during a slideshow"
+    COMMAND thumbgrid_video_loop_default_test
+)
+
 thumbgrid_add_behavior_test(thumbgrid_scaling_quality_test
     behavior/test_scaling_quality.cpp
 )

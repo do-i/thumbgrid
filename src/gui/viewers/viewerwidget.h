@@ -3,6 +3,7 @@
 #include "gui/customwidgets/floatingwidgetcontainer.h"
 #include <QVBoxLayout>
 #include <cstdint>
+#include <optional>
 #include "gui/viewers/imageviewerv2.h"
 #include "gui/viewers/textviewer.h"
 #include "gui/viewers/videoclip.h"
@@ -75,6 +76,11 @@ private:
     // the shown video's clip; applyVideoClip() puts it on the controls and the
     // player whenever it changes
     VideoClip videoClip;
+    // loop state a newly opened video starts with
+    bool mLoopByDefault = false;
+    bool mRememberLoop = false;
+    std::optional<bool> mRememberedLoop; // the user's last toggle, this session only
+    bool mLoopAllowed = true;            // false while a slideshow runs
     VideoClip::State mLastClipState = VideoClip::CLIP_NONE;
     int mVideoPosition = 0;
     bool mVideoPaused = true;

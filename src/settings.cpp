@@ -101,6 +101,7 @@ QString settingGroupFor(const QString &key) {
         // Document
         {"videoPlayback", "Document"}, {"playVideoSounds", "Document"}, {"showVideoControls", "Document"},
         {"videoHardwareDecoding", "Document"},
+        {"videoLoopByDefault", "Document"}, {"rememberVideoLoop", "Document"},
         {"panelEnabled", "Document"}, {"panelFullscreenOnly", "Document"}, {"squareThumbnails", "Document"},
         {"drawTransparencyGrid", "Document"}, {"transparencyGridColor1", "Document"},
         {"transparencyGridColor2", "Document"}, {"smoothUpscaling", "Document"}, {"expandImage", "Document"},
@@ -1145,6 +1146,22 @@ bool Settings::videoPlayback() {
 
 void Settings::setVideoPlayback(bool mode) {
     settings->writeSetting("videoPlayback", mode);
+}
+//------------------------------------------------------------------------------
+bool Settings::videoLoopByDefault() {
+    return settings->readSetting("videoLoopByDefault", false).toBool();
+}
+
+void Settings::setVideoLoopByDefault(bool mode) {
+    settings->writeSetting("videoLoopByDefault", mode);
+}
+//------------------------------------------------------------------------------
+bool Settings::rememberVideoLoop() {
+    return settings->readSetting("rememberVideoLoop", false).toBool();
+}
+
+void Settings::setRememberVideoLoop(bool mode) {
+    settings->writeSetting("rememberVideoLoop", mode);
 }
 //------------------------------------------------------------------------------
 QVersionNumber Settings::lastVersion() {

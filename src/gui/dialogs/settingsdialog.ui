@@ -1914,6 +1914,26 @@
                        </property>
                       </widget>
                      </item>
+                     <item>
+                      <widget class="QCheckBox" name="loopVideosCheckBox">
+                       <property name="toolTip">
+                        <string>Videos start with loop turned on. The slideshow still plays each video once</string>
+                       </property>
+                       <property name="text">
+                        <string>Loop videos by default</string>
+                       </property>
+                      </widget>
+                     </item>
+                     <item>
+                      <widget class="QCheckBox" name="rememberVideoLoopCheckBox">
+                       <property name="toolTip">
+                        <string>Turning loop on or off also applies to the videos you open next, until you close the app</string>
+                       </property>
+                       <property name="text">
+                        <string>Remember loop choice between videos</string>
+                       </property>
+                      </widget>
+                     </item>
                     </layout>
                    </widget>
                   </item>
