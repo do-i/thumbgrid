@@ -63,6 +63,11 @@ int main(int argc, char *argv[]) {
     PlatformDesktop::applyHighDpiPolicy();
 
 
+    // Before QApplication: Qt registers the app ID with the host portal when this
+    // is set, and the platform theme's portal calls during construction would
+    // otherwise bind the connection to an empty ID first. No ".desktop" suffix.
+    QGuiApplication::setDesktopFileName("thumbgrid");
+
 #ifdef __APPLE__
     MacOSApplication a(argc, argv);
 #else
@@ -75,7 +80,6 @@ int main(int argc, char *argv[]) {
     QCoreApplication::setApplicationName("thumbgrid");
     QCoreApplication::setApplicationVersion(appVersion.toString());
     QApplication::setEffectEnabled(Qt::UI_AnimateCombo, false);
-    QGuiApplication::setDesktopFileName(QCoreApplication::applicationName() + ".desktop");
     // Populate _NET_WM_ICON so taskbars/docks get the icon directly from the
     // window, instead of relying on WM_CLASS<->desktop-file association.
     QApplication::setWindowIcon(QIcon::fromTheme(QCoreApplication::applicationName()));
