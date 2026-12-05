@@ -11,8 +11,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing version tag to rebuild (for example v2026.11.3)'
-        required: true
+        description: 'Existing version tag to build (for example v2026.11.3); empty = most recent version'
+        required: false
+        default: ''
         type: string
 
 permissions:
@@ -24,12 +25,24 @@ jobs:
 
     steps:
       # A mac-v* trigger tag names the release it builds: strip the prefix.
+      # A manual run without a tag builds the most recent version tag.
       - name: Resolve release tag
         env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ github.event.inputs.tag }}
           REF_NAME: ${{ github.ref_name }}
         run: |
-          tag="${INPUT_TAG:-${REF_NAME#mac-}}"
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            tag="$INPUT_TAG"
+            if [[ -z "$tag" ]]; then
+              tag="$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --jq '.[].ref' \
+                | sed 's|^refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -t. -k1.2,1n -k2,2n -k3,3n | tail -1 || true)"
+              echo "No tag given; building the most recent version tag: ${tag:-(none found)}"
+            fi
+          else
+            tag="${REF_NAME#mac-}"
+          fi
           echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
 
       - name: Validate release tag

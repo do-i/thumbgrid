@@ -171,10 +171,13 @@ same GitHub Release:
   to existing installs.
 - [`mac-package.yml`](.github/workflows/mac-package.yml) — builds the macOS
   app bundle and packages it as a DMG. It does **not** run on `v*` tag
-  pushes; trigger it explicitly once the version tag exists, either by
-  pushing a matching `mac-` tag (`git tag mac-v2026.12.1 v2026.12.1 && git
-  push origin mac-v2026.12.1`) or via **`workflow_dispatch`** with the
-  version tag as input. The DMG is attached to the `v*` release.
+  pushes; trigger it explicitly once the version tag exists with
+  `scripts/release.sh mac [version]` (item `d` in the `lazymenu-cli` menu;
+  without a version it asks, and Enter takes the most recent version tag).
+  That pushes a matching `mac-` tag (`mac-v2026.12.1` builds `v2026.12.1`),
+  or for versions tagged before this trigger existed runs it via
+  **`workflow_dispatch`**, whose tag input is optional too (empty = most
+  recent version). The DMG is attached to the `v*` release.
 
 ### ABI-only rebuilds
 

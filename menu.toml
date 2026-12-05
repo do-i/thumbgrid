@@ -89,10 +89,19 @@ tags = ["tag", "version", "cut", "publish", "develop", "main"]
 description = "Fast-forward main to origin/develop, tag the new version and push both atomically. Pushing the tag starts the binary build on GitHub Actions automatically"
 
 [[items]]
+id = "mac-package"
+label = "Step 1b - Build macOS DMG (asks version; Enter = latest)"
+key = "d"
+command = ["scripts/release.sh", "mac"]
+group = "Release"
+tags = ["mac", "macos", "dmg", "package", "tag", "version"]
+description = "Version tags do not build the macOS package. This triggers it explicitly by pushing a mac-v<version> tag (older versions: workflow_dispatch). Asks for the version; Enter builds the most recent one. The DMG is attached to that version's GitHub release"
+
+[[items]]
 id = "aur-publish"
 label = "Step 2 - Publish AUR (after the CI binaries are ready)"
 key = "a"
 command = ["scripts/publish-aur.sh"]
 group = "Release"
 tags = ["aur", "arch", "package", "publish"]
-description = "Promote an existing GitHub release to the thumbgrid-bin AUR package. The binary build in between is automatic (GitHub Actions \"Arch package\" / \"macOS package\") and must finish first"
+description = "Promote an existing GitHub release to the thumbgrid-bin AUR package. The Arch binary build in between is automatic (GitHub Actions \"Arch package\") and must finish first"

@@ -34,10 +34,19 @@
 #   2. Verifies origin/develop's tip has a green tests.yml run (via gh).
 #   3. Tags that commit and pushes main + the tag together, atomically.
 #
+# What "mac" does:
+#   Version tags do not build the macOS DMG; this triggers it explicitly for an
+#   existing version tag (default: the most recent one). It pushes a
+#   mac-v<version> tag, which mac-package.yml builds and attaches to the v<version>
+#   release. Versions tagged before that trigger existed (or whose mac- tag was
+#   already pushed) are built via `gh workflow run` instead.
+#
 # Usage:
 #   scripts/release.sh cut                 # cut a release
 #   scripts/release.sh cut 2026.7.2        # cut an explicit version
 #   scripts/release.sh status              # show state, make no changes
+#   scripts/release.sh mac                 # build the macOS DMG (asks; Enter = latest)
+#   scripts/release.sh mac 2026.12.1       # build the macOS DMG for v2026.12.1
 #   scripts/release.sh --dry-run ...       # show what would happen, change nothing
 #   scripts/release.sh --skip-ci-check ... # bypass the gh CI status gate
 #   scripts/release.sh --yes ...           # skip the confirmation prompt
@@ -80,7 +89,7 @@ for arg in "$@"; do
         --skip-ci-check) SKIP_CI_CHECK=1 ;;
         --yes|-y) ASSUME_YES=1 ;;
         -h|--help) print_usage; exit 0 ;;
-        cut|status) COMMAND="$arg" ;;
+        cut|status|mac) COMMAND="$arg" ;;
         v*) EXPLICIT_VERSION="${arg#v}" ;;
         [0-9]*) EXPLICIT_VERSION="$arg" ;;
         *) echo "error: unknown argument '$arg'" >&2; exit 2 ;;
@@ -114,6 +123,12 @@ auto_next_version() {
         micro=$((last_micro + 1))
     fi
     echo "${year}.${month}.${micro}"
+}
+
+# Most recent vYYYY.M.N tag by version order (not by commit graph), so it is
+# found regardless of the checked-out branch.
+latest_version_tag() {
+    git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 | grep .
 }
 
 fetch_all() {
@@ -244,6 +259,7 @@ show_status() {
         git log --oneline "origin/$DEV_BRANCH..origin/$DEFAULT_BRANCH"
     fi
     echo
+    echo "Latest version tag:              $(latest_version_tag || echo '(none)')"
     echo "Latest tag:                      $(git describe --tags --abbrev=0 2>/dev/null || echo '(none)')"
     echo "Auto-computed version for today: $(auto_next_version)"
 }
@@ -285,15 +301,73 @@ cmd_cut() {
     sync_local_branch "$DEFAULT_BRANCH" "$develop_sha"
     echo "Pushed $DEFAULT_BRANCH and $tag."
     echo "arch-package.yml will build the package and publish the GitHub Release."
+    echo "The macOS DMG is not built automatically; run 'scripts/release.sh mac' for it."
     echo
     echo "Done. Released $tag."
 }
 
+cmd_mac() {
+    if ! git fetch --quiet --tags origin; then
+        echo "error: failed to fetch tags from origin." >&2
+        exit 1
+    fi
+    local latest version tag mac_tag reply
+    latest="$(latest_version_tag)" || { echo "error: no vYYYY.M.N tag found." >&2; exit 1; }
+
+    version="$EXPLICIT_VERSION"
+    if [[ -z "$version" && "$ASSUME_YES" != "1" && -t 0 ]]; then
+        read -rp "Version to build for macOS [${latest#v}]: " reply
+        version="${reply#v}"
+    fi
+    version="${version:-${latest#v}}"
+    tag="v${version}"
+    mac_tag="mac-${tag}"
+    if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "error: version '$version' is not MAJOR.MINOR.PATCH." >&2
+        exit 1
+    fi
+    if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+        echo "error: tag $tag does not exist on origin; cut the release first." >&2
+        exit 1
+    fi
+
+    # GitHub runs the workflow file as it is at the pushed tag's commit, so a
+    # mac- tag only triggers a build when that commit already knows about it.
+    # A mac- tag that already exists would not trigger again when pushed.
+    local via_dispatch=0
+    if ! git show "${tag}:.github/workflows/mac-package.yml" 2>/dev/null | grep -q "'mac-v\*'"; then
+        via_dispatch=1
+        echo "$tag predates the mac-v* trigger; building it via workflow_dispatch."
+    elif git rev-parse -q --verify "refs/tags/$mac_tag" >/dev/null \
+            || git ls-remote --exit-code --tags origin "refs/tags/$mac_tag" >/dev/null; then
+        via_dispatch=1
+        echo "$mac_tag already exists; rebuilding via workflow_dispatch instead."
+    fi
+    if [[ "$via_dispatch" == "1" ]] && ! command -v gh &>/dev/null; then
+        echo "error: gh CLI not found; needed to run mac-package.yml for $tag." >&2
+        exit 1
+    fi
+
+    if ! confirm "Build the macOS DMG for $tag and attach it to its release?"; then
+        echo "Aborted."
+        exit 1
+    fi
+    if [[ "$via_dispatch" == "1" ]]; then
+        run gh workflow run mac-package.yml --ref "$DEV_BRANCH" -f "tag=$tag"
+    else
+        run git tag "$mac_tag" "$tag^{commit}"
+        run git push origin "refs/tags/$mac_tag"
+    fi
+    [[ "$DRY_RUN" == "1" ]] && return
+    echo "Started \"macOS package\" for $tag; follow it with 'gh run list --workflow mac-package.yml'."
+}
+
 case "$COMMAND" in
     cut) cmd_cut ;;
+    mac) cmd_mac ;;
     status) show_status ;;
     "")
-        echo "error: no command given; expected 'cut' or 'status'." >&2
+        echo "error: no command given; expected 'cut', 'status' or 'mac'." >&2
         echo >&2
         print_usage >&2
         exit 2
