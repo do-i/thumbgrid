@@ -1,11 +1,13 @@
 name: macOS package
 
 # Build a macOS app bundle, package it as a DMG, and attach it to the GitHub
-# release whenever a version tag is pushed.
+# release of an existing version tag. Version tags (v*) alone do not run this;
+# it only runs when explicitly requested, either by pushing a mac-v* tag that
+# names the release (mac-v2026.12.1 builds v2026.12.1) or via workflow_dispatch.
 on:
   push:
     tags:
-      - 'v*'
+      - 'mac-v*'
   workflow_dispatch:
     inputs:
       tag:
@@ -16,14 +18,20 @@ on:
 permissions:
   contents: write   # needed to upload assets to the release
 
-env:
-  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-
 jobs:
   build:
     runs-on: macos-latest
 
     steps:
+      # A mac-v* trigger tag names the release it builds: strip the prefix.
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          tag="${INPUT_TAG:-${REF_NAME#mac-}}"
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+
       - name: Validate release tag
         run: |
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
@@ -42,6 +50,11 @@ jobs:
 
       - name: Mark workspace as a safe git directory
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # The version string comes from `git describe --tags`; a mac-v* trigger
+      # tag on the same commit could be picked instead of the version tag.
+      - name: Drop mac-v* trigger tags from the checkout
+        run: git tag -l 'mac-*' | xargs -r git tag -d
 
       - name: Export Homebrew build paths
         run: |
@@ -226,7 +239,6 @@ jobs:
 
       - name: Upload DMG to the release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           files: thumbgrid-macos-${{ env.RELEASE_TAG }}.dmg

@@ -170,7 +170,11 @@ same GitHub Release:
   users' `pacman -Syu` reads, so this step — not AUR — is what ships an update
   to existing installs.
 - [`mac-package.yml`](.github/workflows/mac-package.yml) — builds the macOS
-  app bundle and packages it as a DMG.
+  app bundle and packages it as a DMG. It does **not** run on `v*` tag
+  pushes; trigger it explicitly once the version tag exists, either by
+  pushing a matching `mac-` tag (`git tag mac-v2026.12.1 v2026.12.1 && git
+  push origin mac-v2026.12.1`) or via **`workflow_dispatch`** with the
+  version tag as input. The DMG is attached to the `v*` release.
 
 ### ABI-only rebuilds
 
