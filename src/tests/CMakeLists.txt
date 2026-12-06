@@ -170,6 +170,14 @@ add_test(
     COMMAND thumbgrid_thumbnail_mem_cache_test
 )
 
+thumbgrid_add_behavior_test(thumbgrid_rewritten_video_thumbnail_test
+    behavior/test_rewritten_video_gets_its_thumbnail.cpp
+)
+add_test(
+    NAME "A video rewritten while its thumbnail is grabbed still gets one"
+    COMMAND thumbgrid_rewritten_video_thumbnail_test
+)
+
 thumbgrid_add_behavior_test(thumbgrid_other_file_types_test
     behavior/test_other_file_types_toggle.cpp
 )

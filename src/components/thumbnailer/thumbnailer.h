@@ -35,6 +35,9 @@ private:
     QString taskKey(const QString &path, int size) const;
     QMultiMap<QString, int> runningTasks;
     QHash<QString, ThumbnailerRunnable*> queuedTasks;
+    // forced requests that arrived while a worker was already reading the old file:
+    // that result is stale, so it is dropped and the task re-run when it ends
+    QSet<QString> staleTasks;
     // cached recolored+scaled folder icon, keyed by size + scheme color
     QImage cachedIconBase;
     int cachedIconSize = -1;

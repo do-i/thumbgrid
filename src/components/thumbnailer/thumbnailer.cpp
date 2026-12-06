@@ -110,6 +110,12 @@ void Thumbnailer::keepOnlyQueuedTasks(const QList<QPair<QString, int>> &tasks) {
     QSet<QString> keep;
     for(const auto &task : tasks)
         keep.insert(taskKey(task.first, task.second));
+    for(auto it = staleTasks.begin(); it != staleTasks.end();) {
+        if(keep.contains(*it))
+            ++it;
+        else
+            it = staleTasks.erase(it);
+    }
 
     auto it = queuedTasks.begin();
     while(it != queuedTasks.end()) {
@@ -133,10 +139,25 @@ void Thumbnailer::getThumbnailAsync(const QString& path, int size, bool crop, bo
     }
     // Track at enqueue time: a job can sit queued before its worker starts, and
     // repeated requests for the same visible cell must not queue duplicates.
-    if(!runningTasks.contains(path, size)) {
-        runningTasks.insert(path, size);
-        startThumbnailerThread(path, size, crop, force);
+    if(runningTasks.contains(path, size)) {
+        if(!force)
+            return;
+        // A forced request means the file changed (e.g. a video still being written
+        // when its first thumbnail was tried); a worker on the old content must not
+        // swallow it, or the failed thumbnail sticks.
+        const QString key = taskKey(path, size);
+        ThumbnailerRunnable *queued = queuedTasks.value(key);
+        if(!queued || !pool->tryTake(queued)) {
+            staleTasks.insert(key);
+            return;
+        }
+        // not started yet: replace it with the forced one
+        queuedTasks.remove(key);
+        runningTasks.remove(path, size);
+        delete queued;
     }
+    runningTasks.insert(path, size);
+    startThumbnailerThread(path, size, crop, force);
 }
 
 void Thumbnailer::getDirThumbnailAsync(const QString& path, int size, bool previewFit, bool crop, bool force) {
@@ -216,7 +237,14 @@ QString Thumbnailer::taskKey(const QString &path, int size) const {
 
 void Thumbnailer::onTaskEnd(const std::shared_ptr<Thumbnail>& thumbnail, const QString& filePath) {
     runningTasks.remove(filePath, thumbnail->size());
-    ThumbnailerRunnable *runnable = queuedTasks.take(taskKey(filePath, thumbnail->size()));
+    const QString key = taskKey(filePath, thumbnail->size());
+    ThumbnailerRunnable *runnable = queuedTasks.take(key);
+    if(runnable && staleTasks.remove(key)) {
+        const bool crop = runnable->taskCrop();
+        delete runnable;
+        getThumbnailAsync(filePath, thumbnail->size(), crop, true);
+        return;
+    }
     if(runnable) {
         memCacheInsert(memKey(filePath, thumbnail->size(), runnable->taskCrop()), thumbnail, filePath);
         delete runnable;
