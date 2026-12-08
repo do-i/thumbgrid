@@ -80,6 +80,9 @@ public:
     QColor folderview_cell_bg;
     QColor scrollbar;
     QColor scrollbar_hover;
+    // scrollbar handle forced to stand out from the view it scrolls
+    QColor scrollbar_handle;
+    QColor scrollbar_handle_idle;
     QColor overlay_text;
     QColor overlay;
     // extended

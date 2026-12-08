@@ -808,13 +808,15 @@ FVOptionsPopup QLabel {
 /*----------------------------------------------------------------------------*/
 
 ThumbnailStrip QScrollBar:horizontal {
-    height: 13px;
+    height: 8px;
     background-color: %folderview%;
 }
 
 ThumbnailStrip QScrollBar::handle:horizontal {
     background-color: %scrollbar%;
     min-width: 60px;
+    margin: 1px 0px;
+    border-radius: 3px;
 }
 
 ThumbnailStrip QScrollBar::handle:horizontal:hover {
@@ -823,13 +825,15 @@ ThumbnailStrip QScrollBar::handle:horizontal:hover {
 }
 
 ThumbnailStrip QScrollBar:vertical {
-    width: 13px;
+    width: 8px;
     background-color: %folderview%;
 }
 
 ThumbnailStrip QScrollBar::handle:vertical {
     background-color: %scrollbar%;
     min-height: 60px;
+    margin: 0px 1px;
+    border-radius: 3px;
 }
 
 ThumbnailStrip QScrollBar::handle:vertical:hover {
@@ -954,14 +958,15 @@ ZoomIndicatorOverlay QLabel {
 /*----------------------------------------------------------------------------*/
 
 FolderView QScrollBar:vertical {
-    width: 13px;
+    width: 8px;
     background-color: transparent;
-    border-left: 1px solid %text_lc2%;
 }
 
 FolderView QScrollBar::handle:vertical {
     background-color: %scrollbar%;
     min-height: 60px;
+    margin: 0px 1px;
+    border-radius: 3px;
 }
 
 FolderView QScrollBar::handle:vertical:hover {

@@ -72,7 +72,7 @@ private:
     // handle colour the overlay stylesheet was last built with
     QColor mAppliedHandleColor;
 
-    const int SCROLLBAR_WIDTH = 12;
+    const int SCROLLBAR_WIDTH = 8;
 };
 
 #endif // TREEVIEWCUSTOM_H

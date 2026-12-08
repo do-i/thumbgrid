@@ -21,12 +21,12 @@ TreeViewCustom::TreeViewCustom(QWidget *parent) : QTreeView(parent) {
 
 void TreeViewCustom::readSettings() {
     const ColorScheme &colors = settings->colorScheme();
-    if(mHandleColor == colors.scrollbar && mHandleHoverColor == colors.scrollbar_hover &&
-       mHandleIdleColor == colors.folderview_hc)
+    if(mHandleColor == colors.scrollbar_handle && mHandleHoverColor == colors.scrollbar_hover &&
+       mHandleIdleColor == colors.scrollbar_handle_idle)
         return;
-    mHandleColor = colors.scrollbar;
+    mHandleColor = colors.scrollbar_handle;
     mHandleHoverColor = colors.scrollbar_hover;
-    mHandleIdleColor = colors.folderview_hc;
+    mHandleIdleColor = colors.scrollbar_handle_idle;
     mAppliedHandleColor = QColor(); // rebuild on the next update
 }
 
@@ -92,7 +92,7 @@ void TreeViewCustom::updateScrollbarStyle(bool hovered) {
     if(handle != mAppliedHandleColor) {
         mAppliedHandleColor = handle;
         overlayScrollbar.setStyleSheet("QScrollBar { background-color: transparent; } QScrollBar::handle:vertical { background-color: " +
-                                       handle.name() + " } QScrollBar::handle:vertical:hover { background-color: " +
+                                       handle.name() + "; margin: 0px 1px; border-radius: 3px; min-height: 40px; } QScrollBar::handle:vertical:hover { background-color: " +
                                        mHandleHoverColor.name() + " }");
     }
     overlayScrollbar.setVisible( (this->verticalScrollBar()->maximum()) );

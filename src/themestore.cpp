@@ -214,7 +214,6 @@ void ColorScheme::createColorVariants() {
         button.setHsv(widget.hue(), widget.saturation(), qMin(widget.value() + 21, 255));
         button_hover    = QColor(button.lighter(112));
         button_pressed  = QColor(button.darker(112));
-        scrollbar_hover = scrollbar.lighter(120);
         // text
         text_hc = QColor(text.lighter(110));
         text_hc2 = QColor(text.lighter(118));
@@ -233,13 +232,17 @@ void ColorScheme::createColorVariants() {
         button.setHsv(widget.hue(), widget.saturation(), qMax(widget.value() - 42, 0));
         button_hover    = QColor(button.darker(106));
         button_pressed  = QColor(button.darker(118));
-        scrollbar_hover = scrollbar.darker(120);
         // text
         text_hc = QColor(text.darker(104));
         text_hc2 = QColor(text.darker(112));
         text_lc = QColor(text.lighter(130));
         text_lc2 = QColor(text.lighter(160));
     }
+    // scrollbar handles: the theme's scrollbar color pulled toward the text color
+    // until it clearly separates from the folder view; hover goes further still
+    scrollbar_handle      = tg::colorutil::ensureContrast(scrollbar, folderview, text, 0.36);
+    scrollbar_hover       = tg::colorutil::ensureContrast(scrollbar, folderview, text, 0.48);
+    scrollbar_handle_idle = tg::colorutil::ensureContrast(scrollbar, folderview, text, 0.20);
     // misc
     input_field_focus = QColor(accent);
 }

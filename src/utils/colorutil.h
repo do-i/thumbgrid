@@ -27,4 +27,23 @@ inline QColor contrastGlyph(const QColor &background) {
     return luma(background) > kLightLumaMin ? QColor(25, 25, 25) : QColor(245, 245, 245);
 }
 
+// Linear RGB blend: t = 0 gives a, t = 1 gives b.
+inline QColor mix(const QColor &a, const QColor &b, qreal t) {
+    return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * t,
+                            a.greenF() + (b.greenF() - a.greenF()) * t,
+                            a.blueF() + (b.blueF() - a.blueF()) * t);
+}
+
+// Blend c toward target just far enough that its luma sits at least minDiff away
+// from bg; target should be a color that contrasts with bg (e.g. the theme text).
+inline QColor ensureContrast(const QColor &c, const QColor &bg, const QColor &target, qreal minDiff) {
+    const qreal bgLuma = luma(bg);
+    for(int step = 0; step <= 20; ++step) {
+        const QColor m = mix(c, target, step / 20.0);
+        if(qAbs(luma(m) - bgLuma) >= minDiff)
+            return m;
+    }
+    return target;
+}
+
 } // namespace tg::colorutil

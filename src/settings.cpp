@@ -921,7 +921,7 @@ static void replaceStylesheetColors(QString &styleSheet, const ColorScheme &colo
     styleSheet.replace("%overlay_text%",         colors.overlay_text.name());
     styleSheet.replace("%text_lc%",              colors.text_lc.name());
     styleSheet.replace("%text_lc2%",             colors.text_lc2.name());
-    styleSheet.replace("%scrollbar%",            colors.scrollbar.name());
+    styleSheet.replace("%scrollbar%",            colors.scrollbar_handle.name());
     styleSheet.replace("%scrollbar_hover%",      colors.scrollbar_hover.name());
     styleSheet.replace("%slider_groove%",        colors.text_lc2.name());
     styleSheet.replace("%slider_handle%",        colors.text_hc2.name());
