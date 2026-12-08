@@ -179,6 +179,11 @@ void ColorScheme::setBaseColors(BaseColorScheme base) {
     }
     table_text = base.table_text.isValid() ? base.table_text : text;
 
+    // scrollbars outside the folder view sit on dialogs, the window, or tables
+    const std::initializer_list<QColor> scrollSurfaces = {widget, background, table_bg};
+    scrollbar_generic       = tg::colorutil::ensureContrast(scrollbar, scrollSurfaces, text, 0.36);
+    scrollbar_generic_hover = tg::colorutil::ensureContrast(scrollbar, scrollSurfaces, text, 0.48);
+
     // syntax colors: the theme's key, else the fixed palette for dark / light backgrounds
     const bool darkBg = tg::colorutil::luma(background) < 0.5;
     auto syntax = [darkBg](const QColor &set, QRgb dark, QRgb light) {

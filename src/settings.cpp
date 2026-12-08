@@ -923,6 +923,8 @@ static void replaceStylesheetColors(QString &styleSheet, const ColorScheme &colo
     styleSheet.replace("%text_lc2%",             colors.text_lc2.name());
     styleSheet.replace("%scrollbar%",            colors.scrollbar_handle.name());
     styleSheet.replace("%scrollbar_hover%",      colors.scrollbar_hover.name());
+    styleSheet.replace("%scrollbar_generic%",       colors.scrollbar_generic.name());
+    styleSheet.replace("%scrollbar_generic_hover%", colors.scrollbar_generic_hover.name());
     styleSheet.replace("%slider_groove%",        colors.text_lc2.name());
     styleSheet.replace("%slider_handle%",        colors.text_hc2.name());
     styleSheet.replace("%folderview_button_hover%",   colors.folderview_button_hover.name());

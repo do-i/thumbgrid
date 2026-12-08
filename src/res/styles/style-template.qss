@@ -860,6 +860,59 @@ ThumbnailStrip QScrollBar::sub-line {
 }
 
 /*----------------------------------------------------------------------------*/
+/* Scrollbars everywhere else (dialogs, text viewer, lists, tables);
+   ThumbnailStrip / FolderView rules above and below are more specific */
+/*----------------------------------------------------------------------------*/
+
+QScrollBar:vertical {
+    width: 8px;
+    background-color: transparent;
+    border: none;
+}
+
+QScrollBar:horizontal {
+    height: 8px;
+    background-color: transparent;
+    border: none;
+}
+
+QScrollBar::handle:vertical {
+    background-color: %scrollbar_generic%;
+    min-height: 40px;
+    margin: 0px 1px;
+    border-radius: 3px;
+}
+
+QScrollBar::handle:horizontal {
+    background-color: %scrollbar_generic%;
+    min-width: 40px;
+    margin: 1px 0px;
+    border-radius: 3px;
+}
+
+QScrollBar::handle:vertical:hover,
+QScrollBar::handle:horizontal:hover {
+    background-color: %scrollbar_generic_hover%;
+}
+
+QScrollBar::sub-page,
+QScrollBar::add-page {
+    background: none;
+}
+
+QScrollBar::add-line,
+QScrollBar::sub-line {
+    width: 0px;
+    height: 0px;
+    border: none;
+}
+
+QAbstractScrollArea::corner {
+    background: transparent;
+    border: none;
+}
+
+/*----------------------------------------------------------------------------*/
 /* Right click menu */
 /*----------------------------------------------------------------------------*/
 

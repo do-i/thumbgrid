@@ -83,6 +83,9 @@ public:
     // scrollbar handle forced to stand out from the view it scrolls
     QColor scrollbar_handle;
     QColor scrollbar_handle_idle;
+    // the same for scrollbars elsewhere (dialogs, text viewer, lists, tables)
+    QColor scrollbar_generic;
+    QColor scrollbar_generic_hover;
     QColor overlay_text;
     QColor overlay;
     // extended
