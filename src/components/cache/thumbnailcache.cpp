@@ -1,9 +1,24 @@
 #include "thumbnailcache.h"
 
+#include <QDateTime>
+#include <QFileInfo>
 #include <utility>
 
 ThumbnailCache::ThumbnailCache() {
     cacheDirPath = settings->thumbnailCacheDir();
+}
+
+// A copied or moved file can retain the original mtime. Use the same
+// pre-decode snapshot for memory and disk, including every size/crop variant.
+QString ThumbnailCache::sourceVersion(const QFileInfo &source) {
+    const auto modified = source.lastModified();
+    if(!modified.isValid())
+        return {};
+    const QString time = QString::number(modified.toMSecsSinceEpoch());
+    if(source.isDir())
+        return time;
+    return time + u'/' + QString::number(source.size()) + u'/' +
+           QString::number(source.metadataChangeTime().toMSecsSinceEpoch());
 }
 
 QString ThumbnailCache::thumbnailPath(const QString& id) {

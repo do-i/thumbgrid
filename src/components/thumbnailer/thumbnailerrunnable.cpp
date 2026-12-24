@@ -2,7 +2,12 @@
 #include "utils/colorutil.h"
 #include "constants.h"
 #include "utils/logging.h"
+#include <QBuffer>
 #include <QDir>
+
+extern "C" {
+#include <libavformat/avformat.h>
+}
 #include <QFileInfo>
 #include <QImageReader>
 #include <QPainter>
@@ -67,12 +72,12 @@ ThumbnailerRunnable::ThumbnailerRunnable(ThumbnailCache* _cache, QString _path, 
 }
 
 void ThumbnailerRunnable::run() {
-    mSourceModified = QFileInfo(path).lastModified();
+    mSourceVersion = ThumbnailCache::sourceVersion(QFileInfo(path));
     if(isDir) {
         std::shared_ptr<Thumbnail> thumbnail = generateDir(cache, path, size, crop, force, previewFit, showHidden, iconBase, colorId);
         emit dirTaskEnd(thumbnail, path);
     } else {
-        std::shared_ptr<Thumbnail> thumbnail = generate(cache, path, size, crop, force);
+        std::shared_ptr<Thumbnail> thumbnail = generateFile(cache, path, size, crop, force, mSourceVersion);
         emit taskEnd(thumbnail, path);
     }
 }
@@ -86,15 +91,18 @@ QString ThumbnailerRunnable::generateIdString(const QString& path, int size, boo
 }
 
 std::shared_ptr<Thumbnail> ThumbnailerRunnable::generate(ThumbnailCache* cache, const QString& path, int size, bool crop, bool force) {
+    return generateFile(cache, path, size, crop, force, ThumbnailCache::sourceVersion(QFileInfo(path)));
+}
+
+std::shared_ptr<Thumbnail> ThumbnailerRunnable::generateFile(ThumbnailCache *cache, const QString &path, int size,
+                                                            bool crop, bool force, const QString &version) {
     DocumentInfo imgInfo(path);
     QString thumbnailId = generateIdString(path, size, crop);
     std::unique_ptr<QImage> image;
 
-    QString time = QString::number(imgInfo.lastModified().toMSecsSinceEpoch());
-
-    if(!force && cache) {
+    if(!force && cache && !version.isEmpty()) {
         image = cache->readThumbnail(thumbnailId);
-        if(image && image->text("lastModified") != time)
+        if(image && image->text("sourceVersion") != version)
             image.reset(nullptr);
     }
 
@@ -116,18 +124,17 @@ std::shared_ptr<Thumbnail> ThumbnailerRunnable::generate(ThumbnailCache* cache, 
 
         image->setText("originalWidth", QString::number(originalSize.width()));
         image->setText("originalHeight", QString::number(originalSize.height()));
-        image->setText("lastModified", time);
+        image->setText("sourceVersion", version);
 
         if(imgInfo.type() == ANIMATED)
             image->setText("label", " [a]");
         else if(imgInfo.type() == VIDEO)
             image->setText("label", " [v]");
 
-        if(cache) {
-            // save thumbnail if it makes sense
-            if(originalSize.width() > size || originalSize.height() > size)
-                cache->saveThumbnail(image.get(), thumbnailId);
-        }
+        // Even a small cover saves reopening the container on the next visit.
+        if(cache && !image->isNull() &&
+           (imgInfo.type() == VIDEO || originalSize.width() > size || originalSize.height() > size))
+            cache->saveThumbnail(image.get(), thumbnailId);
     }
     auto && tmpPixmap = new QPixmap(image->size());
     *tmpPixmap = QPixmap::fromImage(*image);
@@ -136,6 +143,10 @@ std::shared_ptr<Thumbnail> ThumbnailerRunnable::generate(ThumbnailCache* cache, 
     QString label;
     if(tmpPixmap->width() == 0) {
         label = "error";
+    } else if(imgInfo.type() == VIDEO && (image->text("originalWidth").toInt() <= 0 ||
+                                         image->text("originalHeight").toInt() <= 0)) {
+        // Some containers only expose the video dimensions after decoding packets.
+        label = "[v]";
     } else  {
         // put info into Thumbnail object
         label = image->text("originalWidth") +
@@ -157,8 +168,8 @@ QString ThumbnailerRunnable::taskPath() const {
     return path;
 }
 
-QDateTime ThumbnailerRunnable::sourceModified() const {
-    return mSourceModified;
+QString ThumbnailerRunnable::sourceVersion() const {
+    return mSourceVersion;
 }
 
 int ThumbnailerRunnable::taskSize() const {
@@ -299,7 +310,7 @@ QList<QImage> ThumbnailerRunnable::dirPreviewImages(ThumbnailCache *cache, const
             QString childId = generateIdString(entry.absoluteFilePath(), targetSize, crop);
             std::unique_ptr<QImage> cached = cache->readThumbnail(childId);
             if(cached && !cached->isNull() &&
-               cached->text("lastModified") == QString::number(entry.lastModified().toMSecsSinceEpoch())) {
+               cached->text("sourceVersion") == ThumbnailCache::sourceVersion(entry)) {
                 images << *cached;
                 continue;
             }
@@ -513,8 +524,84 @@ QImage ThumbnailerRunnable::renderFileTypeIcon(const QString &suffix, bool viewa
     return icon;
 }
 
+namespace {
+    constexpr int maxCoverBytes = 16 * 1024 * 1024;
+
+    QImage readVideoImage(QImageReader &reader, int size, bool squared) {
+        const QSize original = reader.size();
+        if(original.isEmpty())
+            return {};
+        const QSize scaled = original.scaled(size, size, squared ? Qt::KeepAspectRatioByExpanding
+                                                                : Qt::KeepAspectRatio);
+        reader.setScaledSize(scaled);
+        if(squared) {
+            QRect clip(0, 0, size, size);
+            clip.moveCenter(QRect(QPoint(), scaled).center());
+            reader.setScaledClipRect(clip);
+        }
+        return reader.read();
+    }
+
+    QImage embeddedCover(const QString &path, int size, bool squared, QSize &videoSize) {
+        const QFileInfo file(path);
+        const QString suffix = file.suffix().toLower();
+        const bool matroska = suffix == "mkv" || suffix == "webm";
+        if(!matroska && suffix != "mp4" && suffix != "m4v" && suffix != "mov")
+            return {};
+
+        // Only open local containers. Their headers expose attached pictures
+        // without probing packets or starting a video decoder.
+        const auto *format = av_find_input_format(matroska ? "matroska" : "mov");
+        if(!format || !file.isFile())
+            return {};
+        AVFormatContext *input = nullptr;
+        AVDictionary *options = nullptr;
+        av_dict_set(&options, "protocol_whitelist", "file", 0);
+        const QByteArray filename = QFile::encodeName(file.absoluteFilePath());
+        const int result = avformat_open_input(&input, filename.constData(), format, &options);
+        av_dict_free(&options);
+        if(result < 0)
+            return {};
+
+        QImage cover;
+        for(unsigned i = 0; i < input->nb_streams; ++i) {
+            const AVStream *stream = input->streams[i];
+            const AVCodecParameters *codec = stream->codecpar;
+            if(!(stream->disposition & AV_DISPOSITION_ATTACHED_PIC)) {
+                if(codec->codec_type == AVMEDIA_TYPE_VIDEO && videoSize.isEmpty())
+                    videoSize = QSize(codec->width, codec->height);
+                continue;
+            }
+            const AVPacket &picture = stream->attached_pic;
+            if(!cover.isNull() || !picture.data || picture.size <= 0 || picture.size > maxCoverBytes)
+                continue;
+            // Matroska can also attach unrelated images, such as subtitle graphics.
+            if(matroska) {
+                const auto *name = av_dict_get(stream->metadata, "filename", nullptr, 0);
+                if(name && !QFileInfo(QString::fromUtf8(name->value)).baseName().contains("cover", Qt::CaseInsensitive))
+                    continue;
+            }
+            QByteArray data = QByteArray::fromRawData(reinterpret_cast<const char *>(picture.data), picture.size);
+            const bool png = data.startsWith("\x89PNG\r\n\x1a\n");
+            if(!png && !data.startsWith("\xff\xd8\xff"))
+                continue;
+            QBuffer buffer(&data);
+            buffer.open(QIODevice::ReadOnly);
+            QImageReader reader(&buffer, png ? "png" : "jpeg");
+            reader.setAutoDetectImageFormat(false);
+            cover = readVideoImage(reader, size, squared);
+        }
+        avformat_close_input(&input);
+        return cover;
+    }
+}
+
 std::pair<std::unique_ptr<QImage>, QSize> ThumbnailerRunnable::createVideoThumbnail(const QString& path, int size, bool squared) {
-    QImageReader reader;
+    QSize videoSize;
+    QImage cover = embeddedCover(path, size, squared, videoSize);
+    if(!cover.isNull())
+        return {std::make_unique<QImage>(std::move(cover)), videoSize};
+
     // private per-task dir: a shared predictable path let workers race on (and read) each other's frames
     QTemporaryDir tmpDir(settings->tmpDir() + tg::fmt::kVideoThumbDirPrefix);
     if(!tmpDir.isValid()) {
@@ -563,25 +650,7 @@ std::pair<std::unique_ptr<QImage>, QSize> ThumbnailerRunnable::createVideoThumbn
         return std::make_pair(std::make_unique<QImage>(), QSize());
     }
 
-    reader.setFileName(tmpFilePath);
-    reader.setFormat("png");
-    Qt::AspectRatioMode ARMode = squared?
-                (Qt::KeepAspectRatioByExpanding):(Qt::KeepAspectRatio);
-
-    QSize scaledSize = reader.size().scaled(size, size, ARMode);
-    reader.setScaledSize(scaledSize);
-    if(squared) {
-        QRect clip(0, 0, size, size);
-        QRect scaledRect(QPoint(0,0), scaledSize);
-        clip.moveCenter(scaledRect.center());
-        reader.setScaledClipRect(clip);
-    }
-    QSize originalSize = reader.size();
-    auto result = std::make_unique<QImage>(reader.read());
-
-    // force reader to close file so it can be deleted
-    reader.setFileName("");
-
-    // tmpDir removes itself (and the frame inside it) as it goes out of scope
-    return std::make_pair(std::move(result), originalSize);
+    QImageReader reader(tmpFilePath, "png");
+    const QSize originalSize = reader.size();
+    return {std::make_unique<QImage>(readVideoImage(reader, size, squared)), originalSize};
 }

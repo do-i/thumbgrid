@@ -14,6 +14,7 @@ class ThumbnailCache : public QObject
 public:
     explicit ThumbnailCache();
 
+    static QString sourceVersion(const QFileInfo &source);
     void saveThumbnail(QImage *image, QString id);
     // returns nullptr when no valid cached thumbnail exists
     std::unique_ptr<QImage> readThumbnail(QString id);

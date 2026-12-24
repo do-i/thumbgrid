@@ -17,11 +17,13 @@ namespace {
 
     struct EntryState {
         QDateTime lastModified;
+        QDateTime metadataChanged;
         qint64 size = 0;
         bool isDir = false;
 
         bool operator==(const EntryState &other) const {
             return lastModified == other.lastModified &&
+                   metadataChanged == other.metadataChanged &&
                    size == other.size &&
                    isDir == other.isDir;
         }
@@ -37,6 +39,7 @@ namespace {
         for(const QFileInfo &entry : entries) {
             snapshot.insert(entry.fileName(), EntryState{
                 entry.lastModified(),
+                entry.metadataChangeTime(),
                 entry.isDir() ? 0 : entry.size(),
                 entry.isDir()
             });

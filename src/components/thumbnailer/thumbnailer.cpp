@@ -61,20 +61,19 @@ std::shared_ptr<Thumbnail> Thumbnailer::memCacheLookup(const QString &key, const
     MemCacheEntry *entry = memCache.object(key);
     if(!entry)
         return nullptr;
-    // same staleness rule as the disk cache: source mtime must match
-    if(entry->lastModified != QFileInfo(path).lastModified()) {
+    if(entry->sourceVersion != ThumbnailCache::sourceVersion(QFileInfo(path))) {
         memCache.remove(key);
         return nullptr;
     }
     return entry->thumbnail;
 }
 
-void Thumbnailer::memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QDateTime &sourceModified) {
+void Thumbnailer::memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QString &sourceVersion) {
     if(!thumbnail || !thumbnail->pixmap() || thumbnail->pixmap()->isNull())
         return;
-    if(!sourceModified.isValid())
+    if(sourceVersion.isEmpty())
         return;
-    auto entry = new MemCacheEntry{thumbnail, sourceModified};
+    auto entry = new MemCacheEntry{thumbnail, sourceVersion};
     QPixmap *pixmap = thumbnail->pixmap().get();
     qsizetype costKB = qMax(qsizetype(1), qsizetype(pixmap->width()) * pixmap->height() * pixmap->depth() / 8 / 1024);
     // on rejection (cost > maxCost) QCache deletes the entry itself
@@ -103,6 +102,7 @@ void Thumbnailer::waitForDone() {
 
 void Thumbnailer::clearTasks() {
     keepOnlyQueuedTasks({});
+    pendingRefreshes.clear();
 }
 
 void Thumbnailer::keepOnlyQueuedTasks(const QList<QPair<QString, int>> &tasks) {
@@ -124,14 +124,20 @@ void Thumbnailer::keepOnlyQueuedTasks(const QList<QPair<QString, int>> &tasks) {
     }
 }
 
-void Thumbnailer::invalidateRunning(const QString &path) {
+void Thumbnailer::forgetFile(const QString &path) {
+    pendingRefreshes.remove(path);
+}
+
+void Thumbnailer::invalidateFile(const QString &path) {
+    pendingRefreshes.insert(path);
     const auto sizes = runningTasks.values(path);
     for(int size : sizes)
         staleTasks.insert(taskKey(path, size));
 }
 
 void Thumbnailer::getThumbnailAsync(const QString& path, int size, bool crop, bool force) {
-    if(!force) {
+    const bool refresh = force || pendingRefreshes.contains(path);
+    if(!refresh) {
         if(auto thumbnail = memCacheLookup(memKey(path, size, crop), path)) {
             emit thumbnailReady(thumbnail, path);
             return;
@@ -158,7 +164,7 @@ void Thumbnailer::getThumbnailAsync(const QString& path, int size, bool crop, bo
         delete queued;
     }
     runningTasks.insert(path, size);
-    startThumbnailerThread(path, size, crop, force);
+    startThumbnailerThread(path, size, crop, refresh);
 }
 
 void Thumbnailer::getDirThumbnailAsync(const QString& path, int size, bool previewFit, bool crop, bool force) {
@@ -247,7 +253,9 @@ void Thumbnailer::onTaskEnd(const std::shared_ptr<Thumbnail>& thumbnail, const Q
         return;
     }
     if(runnable) {
-        memCacheInsert(memKey(filePath, thumbnail->size(), runnable->taskCrop()), thumbnail, runnable->sourceModified());
+        if(thumbnail->pixmap() && !thumbnail->pixmap()->isNull())
+            pendingRefreshes.remove(filePath);
+        memCacheInsert(memKey(filePath, thumbnail->size(), runnable->taskCrop()), thumbnail, runnable->sourceVersion());
         delete runnable;
     }
     emit thumbnailReady(thumbnail, filePath);
@@ -258,7 +266,7 @@ void Thumbnailer::onDirTaskEnd(const std::shared_ptr<Thumbnail>& thumbnail, cons
     ThumbnailerRunnable *runnable = queuedTasks.take(taskKey(dirPath, thumbnail->size()));
     if(runnable) {
         memCacheInsert(dirMemKey(dirPath, thumbnail->size(), runnable->taskPreviewFit(), runnable->taskColorId()),
-                       thumbnail, runnable->sourceModified());
+                       thumbnail, runnable->sourceVersion());
         delete runnable;
     }
     emit dirThumbnailReady(thumbnail, dirPath);

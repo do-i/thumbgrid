@@ -251,8 +251,7 @@ Download `*.pkg.tar.zst` from a
 ## Build from source (GNU+Linux)
 
 Requirements: a C++17 compiler (GCC 9+), CMake 3.13+, and Qt6
-(`Core Widgets Svg PrintSupport OpenGLWidgets`). Optional features pull in
-exiv2 (metadata) and mpv (video).
+(`Core Widgets Svg PrintSupport OpenGLWidgets`). Media support requires Exiv2, mpv and FFmpeg 5 or newer (libavformat and libavutil).
 
 The easiest way is the interactive menu, which can install the minimal Qt6
 build dependencies for your distro and then configure / build / run. It needs
@@ -283,9 +282,9 @@ _Note: pass an explicit job count to `--parallel`; with the Makefiles
 generator a bare `--parallel` runs unlimited compile jobs and can exhaust
 memory on smaller machines._
 
-Exiv2 (metadata) and the mpv plugin (video playback) are always built in and
-require those libraries at build time. The
-only feature toggle is:
+Video thumbnails use the cache first, then embedded JPEG or PNG cover art in MP4, MOV, MKV and WebM files. If no usable cover is available, ThumbGrid asks mpv for a frame 30% into the video.
+
+The only feature toggle is:
 
 ```
 -DKDE_SUPPORT=ON|OFF      # blur behind the window on KDE (default OFF)

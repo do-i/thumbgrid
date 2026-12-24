@@ -57,7 +57,7 @@ confirm_install() {
     shift
 
     printf 'This installs dependencies for the full thumbgrid build.\n'
-    printf 'Includes feature deps for Exiv2 and mpv.\n\n'
+    printf 'Includes feature deps for Exiv2, mpv and FFmpeg.\n\n'
     printf 'Package manager: %s\n' "$package_manager"
     printf 'Packages:\n'
     printf '  %s\n' "$@"
@@ -96,6 +96,8 @@ install_full_deps() {
             libkf6syntaxhighlighting-dev
             libexiv2-dev
             libmpv-dev
+            libavformat-dev
+            libavutil-dev
         )
         confirm_install "apt-get" "${packages[@]}" || return 0
         run_as_root apt-get update || return
@@ -113,6 +115,8 @@ install_full_deps() {
             kf6-syntax-highlighting-devel
             exiv2-devel
             mpv-libs-devel
+            libavformat-free-devel
+            libavutil-free-devel
         )
         local dnf_cmd=(dnf install -y)
         run_pm_install "dnf" dnf_cmd "${packages[@]}"
@@ -129,6 +133,7 @@ install_full_deps() {
             syntax-highlighting
             exiv2
             mpv
+            ffmpeg
         )
         local pacman_cmd=(pacman -S --needed)
         run_pm_install "pacman" pacman_cmd "${packages[@]}"
@@ -145,6 +150,8 @@ install_full_deps() {
             kf6-syntax-highlighting-devel
             libexiv2-devel
             mpv-devel
+            libavformat-devel
+            libavutil-devel
         )
         local zypper_cmd=(zypper install -y)
         run_pm_install "zypper" zypper_cmd "${packages[@]}"
@@ -161,6 +168,7 @@ install_full_deps() {
             syntax-highlighting-dev
             exiv2-dev
             mpv-dev
+            ffmpeg-dev
         )
         local apk_cmd=(apk add)
         run_pm_install "apk" apk_cmd "${packages[@]}"
@@ -174,13 +182,14 @@ install_full_deps() {
             syntax-highlight
             exiv2
             mpv
+            ffmpeg
             create-dmg
         )
         confirm_install "Homebrew" "${packages[@]}" || return 0
         brew install "${packages[@]}"
     else
         printf 'No supported package manager found.\n' >&2
-        printf 'Install Git LFS, a C++ compiler, CMake, pkg-config, Qt Widgets, Qt ImageFormats, Qt Svg, Qt Tools, plus Exiv2 and mpv.\n' >&2
+        printf 'Install Git LFS, a C++ compiler, CMake, pkg-config, Qt Widgets, Qt ImageFormats, Qt Svg, Qt Tools, plus Exiv2, mpv and FFmpeg.\n' >&2
         return 1
     fi
 

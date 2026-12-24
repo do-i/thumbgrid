@@ -126,7 +126,7 @@ set_target_properties(${THUMBGRID_APP_TARGET} thumbgrid PROPERTIES CXX_EXTENSION
 target_link_libraries(${THUMBGRID_APP_TARGET} PUBLIC Qt6::Core Qt6::Widgets Qt6::Svg Qt6::PrintSupport Qt6::OpenGLWidgets)
 
 # OPTION DEFINITIONS, LINKING
-target_link_libraries(${THUMBGRID_APP_TARGET} PUBLIC PkgConfig::Exiv2)
+target_link_libraries(${THUMBGRID_APP_TARGET} PUBLIC PkgConfig::Exiv2 PkgConfig::AVFormat)
 target_compile_definitions(${THUMBGRID_APP_TARGET} PUBLIC USE_EXIV2)
 if(KDE_SUPPORT)
     target_link_libraries(${THUMBGRID_APP_TARGET} PUBLIC KF6::WindowSystem)

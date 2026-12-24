@@ -70,7 +70,7 @@ public:
     bool insertFileEntry(const QString &filePath);
     bool forceInsertFileEntry(const QString &filePath);
     void removeFileEntry(const QString &filePath);
-    void updateFileEntry(const QString &filePath);
+    void updateFileEntry(const QString &filePath, bool knownChange = false);
     void renameFileEntry(const QString &oldFilePath, const QString &newName);
 
     bool insertDirEntry(const QString &dirPath);

@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QProcess>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStyleFactory>
 #include <QUrl>
 #include <QWheelEvent>
@@ -41,6 +42,9 @@ QSettings *PlatformDesktop::createThemeConfig(const QString &configDir) {
 }
 
 QString PlatformDesktop::defaultCacheDirectory() {
+    // Behavior tests isolate HOME. Never clean a shared cache beside the test binary.
+    if(QStandardPaths::isTestModeEnabled())
+        return QDir::homePath() + "/.qttest/cache/" + QCoreApplication::applicationName();
     return QCoreApplication::applicationDirPath() + "/cache";
 }
 
@@ -109,6 +113,8 @@ bool PlatformDesktop::setWallpaper(const QString &, QString *errorMessage) {
     return false;
 }
 
-QString PlatformDesktop::thumbnailCacheDirectory(const QString &) {
+QString PlatformDesktop::thumbnailCacheDirectory(const QString &cacheDir) {
+    if(QStandardPaths::isTestModeEnabled())
+        return cacheDir + "/thumbnails";
     return QCoreApplication::applicationDirPath() + "/thumbnails";
 }

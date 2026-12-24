@@ -8,6 +8,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <cstdio>
+#include <filesystem>
 
 #include "core.h"
 #include "components/directorymodel.h"
@@ -28,6 +29,9 @@ private slots:
     void changedFileDoesNotCancelTheOtherThumbnails();
     void severalRewrittenVideosAllGetTheirThumbnails();
     void videoReplacedByAMoveFromAnotherFolderIsReloaded();
+    void listedVideoRenamedOverARunningGrab();
+    void offscreenReplacementWithPreservedTimestamp_data();
+    void offscreenReplacementWithPreservedTimestamp();
     void videoGetsItsThumbnailAfterTheCacheFolderWasDeleted();
     void scrollingAwayDoesNotForgetARewrittenVideo();
     void rewrittenOffscreenVideoIsRedoneWithoutANewRequest();
@@ -126,7 +130,7 @@ namespace {
         int grabs() const { return grabsStarted(tools.filePath("fake-mpv")); }
         QString clip(int i) const { return dir.filePath(QString("clip%1.mp4").arg(i, 2, 10, QChar('0'))); }
 
-        bool open(int count, const QByteArray &content) {
+        bool open(int count, const QByteArray &content, const QByteArray &second = {}) {
             const QString frame = tools.filePath("frame-source.png");
             const QString fakeMpv = tools.filePath("fake-mpv");
             if(!tgtest::writeImage(frame, Qt::magenta) || !writeFakeMpv(fakeMpv, frame))
@@ -135,7 +139,7 @@ namespace {
             settings->setVideoPlayback(true);
             settings->setUseThumbnailCache(false);
             for(int i = 0; i < count; i++) {
-                if(!writeText(clip(i), content))
+                if(!writeText(clip(i), i == 1 && !second.isEmpty() ? second : content))
                     return false;
                 all << i;
             }
@@ -184,6 +188,61 @@ void RewrittenVideoGetsItsThumbnailTest::videoReplacedByAMoveFromAnotherFolderIs
     QTRY_COMPARE_WITH_TIMEOUT(f.grid->framesShown(), 1, 10000);
 }
 
+// A move between two listed clips is a rename on Linux. The newly inserted
+// cell asks normally while the failed grab for its old contents is still running.
+void RewrittenVideoGetsItsThumbnailTest::listedVideoRenamedOverARunningGrab() {
+    GridFixture f;
+    QVERIFY(f.open(2, "partial", "complete"));
+    const int target = f.model->indexOfFile(f.clip(0));
+    emit f.grid->thumbnailsRequested({target}, thumbSize, false, false);
+    QTRY_COMPARE(f.grabs(), 1);
+    QCOMPARE(::rename(QFile::encodeName(f.clip(1)).constData(), QFile::encodeName(f.clip(0)).constData()), 0);
+    QTRY_COMPARE(f.model->fileCount(), 1);
+    emit f.grid->thumbnailsRequested({0}, thumbSize, false, false);
+    QTRY_VERIFY(f.grid->hasFrame.contains(0));
+    QVERIFY(f.grid->hasFrame.value(0));
+    QCOMPARE(f.grabs(), 2);
+}
+
+void RewrittenVideoGetsItsThumbnailTest::offscreenReplacementWithPreservedTimestamp_data() {
+    QTest::addColumn<bool>("sameSize");
+    QTest::newRow("different size") << false;
+    QTest::newRow("same size") << true;
+}
+
+void RewrittenVideoGetsItsThumbnailTest::offscreenReplacementWithPreservedTimestamp() {
+    QFETCH(bool, sameSize);
+    GridFixture f;
+    QVERIFY(f.open(1, "complete A"));
+    settings->setUseThumbnailCache(true);
+    settings->sendChangeNotification();
+    const QString path = f.clip(0);
+    const auto originalTime = std::filesystem::last_write_time(path.toStdString());
+    // Small enough to persist the result as well as keep it in memory.
+    emit f.grid->thumbnailsRequested({0}, 16, false, false);
+    QTRY_VERIFY(f.grid->hasFrame.value(0));
+    QCOMPARE(f.grabs(), 1);
+
+    f.grid->cellsOffscreen = true;
+    const QString replacement = f.tools.filePath("replacement.mp4");
+    QVERIFY(writeText(replacement, sameSize ? "complete B" : "complete longer"));
+    std::filesystem::last_write_time(replacement.toStdString(), originalTime);
+    QCOMPARE(::rename(QFile::encodeName(replacement).constData(), QFile::encodeName(path).constData()), 0);
+    QCOMPARE(std::filesystem::last_write_time(path.toStdString()), originalTime);
+    QTRY_COMPARE(f.grid->reloads, 1);
+    QCOMPARE(f.grabs(), 1); // still off screen
+    emit f.grid->thumbnailsRequested({0}, 16, false, false);
+    QTRY_VERIFY(f.grid->hasFrame.value(0));
+    QCOMPARE(f.grabs(), 2); // neither cache could answer with the previous frame
+
+    // A fresh thumbnailer should reuse the replacement's disk entry.
+    Thumbnailer fresh;
+    QSignalSpy ready(&fresh, &Thumbnailer::thumbnailReady);
+    fresh.getThumbnailAsync(path, 16, false, false);
+    QTRY_COMPARE(ready.count(), 1);
+    QCOMPARE(f.grabs(), 2);
+}
+
 // Cache cleaners remove ~/.cache/<app> while the app runs; frames are grabbed there.
 void RewrittenVideoGetsItsThumbnailTest::videoGetsItsThumbnailAfterTheCacheFolderWasDeleted() {
     GridFixture f;
@@ -191,7 +250,9 @@ void RewrittenVideoGetsItsThumbnailTest::videoGetsItsThumbnailAfterTheCacheFolde
     settings->setUseThumbnailCache(true);
     settings->sendChangeNotification(); // the thumbnailer keeps its own copy
     QDir cacheDir(settings->tmpDir());
-    QVERIFY(cacheDir.absolutePath().startsWith(QDir::tempPath())); // the test's own isolated profile
+    const QString home = QDir::homePath();
+    QVERIFY(home.startsWith(QDir::cleanPath(QDir::tempPath()) + u'/'));
+    QVERIFY(cacheDir.absolutePath().startsWith(home + u'/'));
     QVERIFY(cacheDir.removeRecursively());
     // smaller than the frame, so the thumbnail is also worth saving to disk
     emit f.grid->thumbnailsRequested(f.all, 16, false, false);

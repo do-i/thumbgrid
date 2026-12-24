@@ -1,6 +1,5 @@
 #pragma once
 
-#include <QDateTime>
 #include <QRunnable>
 #include <QProcess>
 #include <QThread>
@@ -27,8 +26,7 @@ public:
     bool taskCrop() const;
     bool taskPreviewFit() const;
     QString taskColorId() const;
-    // mtime of the source as it was before the task read it; valid once the task has ended
-    QDateTime sourceModified() const;
+    QString sourceVersion() const;
     void run() override;
     static std::shared_ptr<Thumbnail> generate(ThumbnailCache *cache, const QString& path, int size, bool crop, bool force);
     static std::shared_ptr<Thumbnail> generateDir(ThumbnailCache *cache, const QString& path, int size, bool crop, bool force,
@@ -36,6 +34,8 @@ public:
     static std::shared_ptr<Thumbnail> generateFileTypeIcon(const DocumentInfo &imgInfo, int size);
     static QImage renderFileTypeIcon(const QString &suffix, bool viewable, int size);
 private:
+    static std::shared_ptr<Thumbnail> generateFile(ThumbnailCache *cache, const QString &path, int size,
+                                                   bool crop, bool force, const QString &version);
     static QString generateIdString(const QString& path, int size, bool crop);
     static QString generateDirIdString(const QString& path, int size, bool previewFit, const QString &colorId);
     static std::pair<std::unique_ptr<QImage>, QSize> createThumbnail(const QString& path, const char* format, int size, bool crop);
@@ -51,7 +51,7 @@ private:
     bool showHidden = false;
     QImage iconBase;
     QString colorId;
-    QDateTime mSourceModified;
+    QString mSourceVersion;
 
 signals:
     void taskEnd(std::shared_ptr<Thumbnail>, QString);

@@ -78,6 +78,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 # 0.28.8 fixes CVE-2026-25884/27596/27631; exiv2 parses every browsed file
 pkg_check_modules(Exiv2 REQUIRED IMPORTED_TARGET exiv2>=0.28.8)
+pkg_check_modules(AVFormat REQUIRED IMPORTED_TARGET libavformat>=59 libavutil)
 
 if(KDE_SUPPORT)
     find_package(KF6WindowSystem REQUIRED)

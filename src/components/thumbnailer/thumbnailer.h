@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QCache>
-#include <QDateTime>
 #include <QHash>
 #include <QList>
 #include <QPair>
@@ -19,8 +18,8 @@ public:
     ~Thumbnailer() override;
     void clearTasks();
     void keepOnlyQueuedTasks(const QList<QPair<QString, int>> &tasks);
-    // The file changed: thumbnails being made from its old content are dropped and redone.
-    void invalidateRunning(const QString &path);
+    void invalidateFile(const QString &path);
+    void forgetFile(const QString &path);
     void waitForDone();
 
 public slots:
@@ -40,21 +39,24 @@ private:
     // tasks whose file changed while a worker was already reading it: that result
     // is stale, so it is dropped and the task re-run when it ends
     QSet<QString> staleTasks;
+    // A known change overrides both caches even on coarse-timestamp filesystems.
+    // Keep this until the refresh actually finishes, since scrolling may cancel it.
+    QSet<QString> pendingRefreshes;
     // cached recolored+scaled folder icon, keyed by size + scheme color
     QImage cachedIconBase;
     int cachedIconSize = -1;
     QString cachedIconColor;
 
-    // LRU on top of the disk cache, validated against the source mtime
+    // LRU on top of the disk cache, validated against the source version
     struct MemCacheEntry {
         std::shared_ptr<Thumbnail> thumbnail;
-        QDateTime lastModified;
+        QString sourceVersion;
     };
     QCache<QString, MemCacheEntry> memCache;
     static QString memKey(const QString &path, int size, bool crop);
     static QString dirMemKey(const QString &path, int size, bool previewFit, const QString &colorId);
     std::shared_ptr<Thumbnail> memCacheLookup(const QString &key, const QString &path);
-    void memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QDateTime &sourceModified);
+    void memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QString &sourceVersion);
     void applyMemCacheLimit();
     // file-type icons bake theme colors but are keyed by path/size: drop them on theme change
     void onSettingsChanged();

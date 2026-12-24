@@ -965,3 +965,11 @@ add_test(
     NAME "Keyboard focus is visible and dialogs tab in reading order"
     COMMAND thumbgrid_keyboard_focus_test
 )
+
+thumbgrid_add_behavior_test(thumbgrid_video_cover_test
+    behavior/test_video_cover.cpp
+)
+add_test(
+    NAME "Video thumbnails prefer cached images then embedded covers then frames"
+    COMMAND thumbgrid_video_cover_test
+)

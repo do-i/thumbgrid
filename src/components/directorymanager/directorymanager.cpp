@@ -512,14 +512,14 @@ void DirectoryManager::removeFileEntry(const QString &filePath) {
     emit fileRemoved(filePath, index);
 }
 
-void DirectoryManager::updateFileEntry(const QString &filePath) {
+void DirectoryManager::updateFileEntry(const QString &filePath, bool knownChange) {
     int index = indexOfFile(filePath);
     if(index < 0)
         return;
     FSEntry newEntry(filePath);
-    // Only signal a real change (callers re-stat speculatively). Size is compared too: another
-    // instance's edit within the mtime granularity must still be seen.
-    if(fileEntryVec.at(index).modifyTime == newEntry.modifyTime &&
+    // Speculative re-stats must stay quiet, but a watcher can identify an
+    // overwrite even when the replacement preserves both mtime and size.
+    if(!knownChange && fileEntryVec.at(index).modifyTime == newEntry.modifyTime &&
        fileEntryVec.at(index).size == newEntry.size)
         return;
     fileEntryVec.at(index) = newEntry;
@@ -532,7 +532,7 @@ void DirectoryManager::renameFileEntry(const QString &oldFilePath, const QString
     QString newFilePath = fi.absolutePath() + "/" + newFileName;
     if(!containsFile(oldFilePath)) {
         if(containsFile(newFilePath))
-            updateFileEntry(newFilePath);
+            updateFileEntry(newFilePath, true);
         else
             insertFileEntry(newFilePath);
         return;
@@ -656,7 +656,7 @@ void DirectoryManager::onFileAddedExternal(const QString& fileName) {
     if(isDir(fullPath))
         insertDirEntry(fullPath);
     else if(containsFile(fullPath)) // a file moved here over a listed one also arrives as "created"
-        updateFileEntry(fullPath);
+        updateFileEntry(fullPath, true);
     else
         insertFileEntry(fullPath);
 }
@@ -671,5 +671,5 @@ void DirectoryManager::onFileRenamedExternal(const QString& oldName, const QStri
 }
 
 void DirectoryManager::onFileModifiedExternal(const QString& fileName) {
-    updateFileEntry(watcher->watchPath() + "/" + fileName);
+    updateFileEntry(watcher->watchPath() + "/" + fileName, true);
 }

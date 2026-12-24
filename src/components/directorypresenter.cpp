@@ -106,7 +106,7 @@ void DirectoryPresenter::populateView() {
 //------------------------------------------------------------------------------
 
 void DirectoryPresenter::onFileRemoved(const QString& filePath, int index) {
-    Q_UNUSED(filePath)
+    thumbnailer.forgetFile(filePath);
     if(!view)
         return;
     view->removeItem(parentOffset() + (mShowDirs ? index + model->dirCount() : index));
@@ -130,8 +130,10 @@ void DirectoryPresenter::moveItem(int indexFrom, int indexTo) {
 }
 
 void DirectoryPresenter::onFileRenamed(const QString& fromPath, int indexFrom, const QString& toPath, int indexTo) {
-    Q_UNUSED(fromPath)
-    Q_UNUSED(toPath)
+    thumbnailer.forgetFile(fromPath);
+    // Inserting the renamed cell requests its thumbnail synchronously. A grab
+    // still reading the overwritten destination must not satisfy that request.
+    thumbnailer.invalidateFile(toPath);
     if(!view)
         return;
     if(mShowDirs) {
@@ -145,6 +147,8 @@ void DirectoryPresenter::onFileRenamed(const QString& fromPath, int indexFrom, c
 }
 
 void DirectoryPresenter::onFileAdded(QString filePath) {
+    // A delete followed by a create can also reuse a path before its worker ends.
+    thumbnailer.invalidateFile(filePath);
     if(!view)
         return;
     int index = model->indexOfFile(std::move(filePath));
@@ -156,7 +160,7 @@ void DirectoryPresenter::onFileModified(QString filePath) {
     if(!view)
         return;
     // also covers cells that are off screen, which the view only reloads when scrolled to
-    thumbnailer.invalidateRunning(filePath);
+    thumbnailer.invalidateFile(filePath);
     int index = model->indexOfFile(std::move(filePath));
     view->reloadItem(parentOffset() + (mShowDirs ? model->dirCount() + index : index));
 }

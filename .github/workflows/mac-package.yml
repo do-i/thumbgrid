@@ -53,7 +53,7 @@ jobs:
           }
 
       - name: Install build tooling
-        run: brew install cmake ninja qt exiv2 mpv pkg-config create-dmg extra-cmake-modules libheif
+        run: brew install cmake ninja qt exiv2 mpv ffmpeg pkg-config create-dmg extra-cmake-modules libheif
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

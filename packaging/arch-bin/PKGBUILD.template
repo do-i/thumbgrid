@@ -30,6 +30,7 @@ depends=(
   'libheif>=1.23.2'  # CVE-2026-84383 (heap overflow)
   'exiv2>=0.28.8'    # CVE-2026-25884, -27596, -27631
   'mpv'
+  'ffmpeg'
 )
 provides=('thumbgrid')
 conflicts=('thumbgrid')
