@@ -67,6 +67,7 @@ ThumbnailerRunnable::ThumbnailerRunnable(ThumbnailCache* _cache, QString _path, 
 }
 
 void ThumbnailerRunnable::run() {
+    mSourceModified = QFileInfo(path).lastModified();
     if(isDir) {
         std::shared_ptr<Thumbnail> thumbnail = generateDir(cache, path, size, crop, force, previewFit, showHidden, iconBase, colorId);
         emit dirTaskEnd(thumbnail, path);
@@ -154,6 +155,10 @@ ThumbnailerRunnable::~ThumbnailerRunnable() {
 
 QString ThumbnailerRunnable::taskPath() const {
     return path;
+}
+
+QDateTime ThumbnailerRunnable::sourceModified() const {
+    return mSourceModified;
 }
 
 int ThumbnailerRunnable::taskSize() const {
@@ -512,8 +517,11 @@ std::pair<std::unique_ptr<QImage>, QSize> ThumbnailerRunnable::createVideoThumbn
     QImageReader reader;
     // private per-task dir: a shared predictable path let workers race on (and read) each other's frames
     QTemporaryDir tmpDir(settings->tmpDir() + tg::fmt::kVideoThumbDirPrefix);
-    if(!tmpDir.isValid())
+    if(!tmpDir.isValid()) {
+        qCWarning(logThumbnailer) << "no video thumbnail for" << path << "- cannot create a temp folder in"
+                                  << settings->tmpDir() << tmpDir.errorString();
         return std::make_pair(std::make_unique<QImage>(), QSize());
+    }
     // owner-only, so nothing else can reach the frame while it is on disk
     QFile::setPermissions(tmpDir.path(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
 

@@ -95,6 +95,9 @@ void DirectoryPresenter::reloadModel() {
 void DirectoryPresenter::populateView() {
     if(!model || !view)
         return;
+    pendingThumbnails.clear();
+    completedThumbnails = 0;
+    emit thumbnailProgressChanged(-1);
     view->populate(parentOffset() + (mShowDirs ? model->totalCount() : model->fileCount()));
     selectAndFocus(0);
     emitStatusText();
@@ -152,6 +155,8 @@ void DirectoryPresenter::onFileAdded(QString filePath) {
 void DirectoryPresenter::onFileModified(QString filePath) {
     if(!view)
         return;
+    // also covers cells that are off screen, which the view only reloads when scrolled to
+    thumbnailer.invalidateRunning(filePath);
     int index = model->indexOfFile(std::move(filePath));
     view->reloadItem(parentOffset() + (mShowDirs ? model->dirCount() + index : index));
 }
@@ -345,40 +350,54 @@ void DirectoryPresenter::generateThumbnails(const QList<int>& indexes, int size,
         }
     }
 
-    QList<QPair<QString, int>> requestedTasks;
-    if(!mShowDirs) {
-        for(int i : indexes) {
-            i -= offset;
-            if(i < 0)
-                continue;
-            requestedTasks.append(qMakePair(model->filePathAt(i), size));
-        }
-        thumbnailer.keepOnlyQueuedTasks(requestedTasks);
-        for(const auto &task : requestedTasks)
-            thumbnailer.getThumbnailAsync(task.first, size, crop, force);
-        return;
-    }
+    QList<ThumbnailTask> requestedTasks;
+    const int dirs = mShowDirs ? model->dirCount() : 0;
     for(int i : indexes) {
         i -= offset;
         if(i < 0)
             continue;
-        if(i < model->dirCount())
-            requestedTasks.append(qMakePair(model->dirPathAt(i), size));
-        else
-            requestedTasks.append(qMakePair(model->filePathAt(i - model->dirCount()), size));
+        requestedTasks.append({i < dirs ? model->dirPathAt(i) : model->filePathAt(i - dirs), size});
     }
-    thumbnailer.keepOnlyQueuedTasks(requestedTasks);
+
+    // Register the whole batch first because memory hits deliver synchronously.
+    // Scrolling replaces the outstanding set, a forced reload adds just one cell.
+    QSet<ThumbnailTask> requested(requestedTasks.cbegin(), requestedTasks.cend());
+    if(!force) {
+        thumbnailer.keepOnlyQueuedTasks(requestedTasks);
+        if(!requested.intersects(pendingThumbnails))
+            completedThumbnails = 0;
+        pendingThumbnails = std::move(requested);
+    } else {
+        pendingThumbnails.unite(requested);
+    }
+    reportThumbnailProgress();
+
     const bool previewFit = settings->folderViewPreviewFit();
     for(const auto &task : requestedTasks) {
-        int dirIndex = model->indexOfDir(task.first);
-        if(dirIndex != -1)
+        if(mShowDirs && model->indexOfDir(task.first) != -1)
             thumbnailer.getDirThumbnailAsync(task.first, size, previewFit, crop, force);
         else
             thumbnailer.getThumbnailAsync(task.first, size, crop, force);
     }
 }
 
+void DirectoryPresenter::reportThumbnailProgress() {
+    const qint64 total = completedThumbnails + pendingThumbnails.size();
+    emit thumbnailProgressChanged(total ? int(100LL * completedThumbnails / total) : -1);
+}
+
+void DirectoryPresenter::finishThumbnail(const QString &path, int size) {
+    // A cancelled worker can still deliver. Only count current requests, including errors.
+    if(!pendingThumbnails.remove({path, size}))
+        return;
+    ++completedThumbnails;
+    reportThumbnailProgress();
+    if(pendingThumbnails.isEmpty())
+        completedThumbnails = 0;
+}
+
 void DirectoryPresenter::onThumbnailReady(std::shared_ptr<Thumbnail> thumb, QString filePath) {
+    finishThumbnail(filePath, thumb->size());
     if(!view || !model)
         return;
     int index = model->indexOfFile(std::move(filePath));
@@ -388,6 +407,7 @@ void DirectoryPresenter::onThumbnailReady(std::shared_ptr<Thumbnail> thumb, QStr
 }
 
 void DirectoryPresenter::onDirThumbnailReady(std::shared_ptr<Thumbnail> thumb, QString dirPath) {
+    finishThumbnail(dirPath, thumb->size());
     if(!view || !model)
         return;
     int index = model->indexOfDir(std::move(dirPath));

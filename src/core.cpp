@@ -152,6 +152,8 @@ void Core::connectComponents() {
             fileOps, &FileOperationsController::movePathsTo);
     connect(&folderViewPresenter, &DirectoryPresenter::statusTextChanged,
             mw, &MW::setFolderStatusText);
+    connect(&folderViewPresenter, &DirectoryPresenter::thumbnailProgressChanged,
+            mw->getFolderView().get(), &FolderViewProxy::setThumbnailProgress);
     // statusTextChanged fires on every grid selection change, so it retargets the File info popup
     connect(&folderViewPresenter, &DirectoryPresenter::statusTextChanged,
             this, &Core::retargetFileInfoDialog);

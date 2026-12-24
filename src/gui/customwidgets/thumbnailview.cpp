@@ -312,6 +312,14 @@ void ThumbnailView::reloadItem(int index) {
     auto thumb = thumbnails.at(index);
     if(thumb->isLoaded)
         thumb->unsetThumbnail();
+    // cells further away load when scrolled to, so a bulk change does not queue the whole folder
+    QRectF loadArea = mapToScene(viewport()->geometry()).boundingRect();
+    if(mOrientation == Qt::Horizontal)
+        loadArea.adjust(-offscreenPreloadArea, 0, offscreenPreloadArea, 0);
+    else
+        loadArea.adjust(0, -offscreenPreloadArea, 0, offscreenPreloadArea);
+    if(!loadArea.intersects(thumb->sceneBoundingRect()))
+        return;
     emit thumbnailsRequested(QList<int>() << index, static_cast<int>(qApp->devicePixelRatio() * mThumbnailSize), mCropThumbnails, true);
 }
 

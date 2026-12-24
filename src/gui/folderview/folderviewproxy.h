@@ -4,6 +4,8 @@
 #include "gui/panels/infobar/infobarproxy.h"
 #include <QMutexLocker>
 
+class ThumbnailProgress;
+
 struct FolderViewStateBuffer {
     QString directory;
     QList<int> selection;
@@ -37,6 +39,7 @@ public slots:
     void onFullscreenModeChanged(bool mode);
     void onSortingChanged(SortingMode mode);
     void setStatusText(const QString& text);
+    void setThumbnailProgress(int percent);
     void setStatusFooterVisible(bool mode);
     void startRename(const QString& name);
     void startSearch();
@@ -70,6 +73,7 @@ signals:
 private:
     std::shared_ptr<FolderView> folderView;
     std::shared_ptr<InfoBarProxy> statusFooter;
+    ThumbnailProgress *thumbnailProgress = nullptr;
     QVBoxLayout layout;
     FolderViewStateBuffer stateBuf;
     std::function<SelectionInfo()> selectionInfoProvider;

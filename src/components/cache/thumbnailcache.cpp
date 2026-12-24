@@ -19,6 +19,7 @@ bool ThumbnailCache::exists(QString id) {
 void ThumbnailCache::saveThumbnail(QImage *image, QString id) {
     if(image) {
         QString filePath = thumbnailPath(std::move(id));
+        QDir().mkpath(cacheDirPath); // may have been cleaned away since startup
         image->save(filePath, "PNG", 15);
     }
 }

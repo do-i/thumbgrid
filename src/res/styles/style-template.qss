@@ -993,6 +993,21 @@ QLabel#textViewerNotice {
     border-top: 1px solid %text_lc2%;
 }
 
+InfoBar QLabel#thumbnailProgressLabel {
+    color: %text_lc%;
+}
+
+QProgressBar#thumbnailProgressBar {
+    background-color: %button%;
+    border: none;
+    border-radius: 1px;
+}
+
+QProgressBar#thumbnailProgressBar::chunk {
+    background-color: %text_lc%;
+    border-radius: 1px;
+}
+
 /*----------------------------------------------------------------------------*/
 ZoomIndicatorOverlay {
     background-color: %overlay_rgba%;

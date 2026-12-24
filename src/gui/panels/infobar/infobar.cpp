@@ -2,11 +2,15 @@
 #include "ui_infobar.h"
 #include "settings.h"
 
-InfoBar::InfoBar(QWidget *parent) :
+InfoBar::InfoBar(QWidget *parent, QWidget *trailingWidget) :
     QWidget(parent),
     ui(new Ui::InfoBar)
 {
     ui->setupUi(this);
+    if(trailingWidget) {
+        ui->path->setMinimumWidth(1); // allow long selection text to shrink
+        ui->horizontalLayout->addWidget(trailingWidget);
+    }
     setAttribute(Qt::WA_StyledBackground, true);
     setAutoFillBackground(true);
     ui->path->setText(tr("No file opened."));

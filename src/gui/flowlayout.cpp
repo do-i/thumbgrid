@@ -110,6 +110,12 @@ int FlowLayout::columns() {
     return m_columns;
 }
 
+// the items outlive the layout and would otherwise keep a dangling parent pointer
+FlowLayout::~FlowLayout() {
+    for(QGraphicsLayoutItem *item : std::as_const(m_items))
+        item->setParentLayoutItem(nullptr);
+}
+
 void FlowLayout::insertItem(int index, QGraphicsLayoutItem *item) {
     item->setParentLayoutItem(this);
     if(uint(index) > uint(m_items.count()))

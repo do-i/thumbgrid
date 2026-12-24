@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QRunnable>
 #include <QProcess>
 #include <QThread>
@@ -26,6 +27,8 @@ public:
     bool taskCrop() const;
     bool taskPreviewFit() const;
     QString taskColorId() const;
+    // mtime of the source as it was before the task read it; valid once the task has ended
+    QDateTime sourceModified() const;
     void run() override;
     static std::shared_ptr<Thumbnail> generate(ThumbnailCache *cache, const QString& path, int size, bool crop, bool force);
     static std::shared_ptr<Thumbnail> generateDir(ThumbnailCache *cache, const QString& path, int size, bool crop, bool force,
@@ -48,6 +51,7 @@ private:
     bool showHidden = false;
     QImage iconBase;
     QString colorId;
+    QDateTime mSourceModified;
 
 signals:
     void taskEnd(std::shared_ptr<Thumbnail>, QString);

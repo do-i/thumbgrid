@@ -69,13 +69,12 @@ std::shared_ptr<Thumbnail> Thumbnailer::memCacheLookup(const QString &key, const
     return entry->thumbnail;
 }
 
-void Thumbnailer::memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QString &path) {
+void Thumbnailer::memCacheInsert(const QString &key, const std::shared_ptr<Thumbnail>& thumbnail, const QDateTime &sourceModified) {
     if(!thumbnail || !thumbnail->pixmap() || thumbnail->pixmap()->isNull())
         return;
-    QDateTime lastModified = QFileInfo(path).lastModified();
-    if(!lastModified.isValid())
+    if(!sourceModified.isValid())
         return;
-    auto entry = new MemCacheEntry{thumbnail, lastModified};
+    auto entry = new MemCacheEntry{thumbnail, sourceModified};
     QPixmap *pixmap = thumbnail->pixmap().get();
     qsizetype costKB = qMax(qsizetype(1), qsizetype(pixmap->width()) * pixmap->height() * pixmap->depth() / 8 / 1024);
     // on rejection (cost > maxCost) QCache deletes the entry itself
@@ -110,24 +109,25 @@ void Thumbnailer::keepOnlyQueuedTasks(const QList<QPair<QString, int>> &tasks) {
     QSet<QString> keep;
     for(const auto &task : tasks)
         keep.insert(taskKey(task.first, task.second));
-    for(auto it = staleTasks.begin(); it != staleTasks.end();) {
-        if(keep.contains(*it))
-            ++it;
-        else
-            it = staleTasks.erase(it);
-    }
-
+    // Running tasks cannot be taken back and still deliver, so they keep their stale mark.
     auto it = queuedTasks.begin();
     while(it != queuedTasks.end()) {
         ThumbnailerRunnable *runnable = it.value();
         if(!keep.contains(it.key()) && pool->tryTake(runnable)) {
             runningTasks.remove(runnable->taskPath(), runnable->taskSize());
+            staleTasks.remove(it.key());
             delete runnable;
             it = queuedTasks.erase(it);
         } else {
             ++it;
         }
     }
+}
+
+void Thumbnailer::invalidateRunning(const QString &path) {
+    const auto sizes = runningTasks.values(path);
+    for(int size : sizes)
+        staleTasks.insert(taskKey(path, size));
 }
 
 void Thumbnailer::getThumbnailAsync(const QString& path, int size, bool crop, bool force) {
@@ -153,6 +153,7 @@ void Thumbnailer::getThumbnailAsync(const QString& path, int size, bool crop, bo
         }
         // not started yet: replace it with the forced one
         queuedTasks.remove(key);
+        staleTasks.remove(key);
         runningTasks.remove(path, size);
         delete queued;
     }
@@ -246,7 +247,7 @@ void Thumbnailer::onTaskEnd(const std::shared_ptr<Thumbnail>& thumbnail, const Q
         return;
     }
     if(runnable) {
-        memCacheInsert(memKey(filePath, thumbnail->size(), runnable->taskCrop()), thumbnail, filePath);
+        memCacheInsert(memKey(filePath, thumbnail->size(), runnable->taskCrop()), thumbnail, runnable->sourceModified());
         delete runnable;
     }
     emit thumbnailReady(thumbnail, filePath);
@@ -257,7 +258,7 @@ void Thumbnailer::onDirTaskEnd(const std::shared_ptr<Thumbnail>& thumbnail, cons
     ThumbnailerRunnable *runnable = queuedTasks.take(taskKey(dirPath, thumbnail->size()));
     if(runnable) {
         memCacheInsert(dirMemKey(dirPath, thumbnail->size(), runnable->taskPreviewFit(), runnable->taskColorId()),
-                       thumbnail, dirPath);
+                       thumbnail, runnable->sourceModified());
         delete runnable;
     }
     emit dirThumbnailReady(thumbnail, dirPath);

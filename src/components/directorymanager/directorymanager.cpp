@@ -655,6 +655,8 @@ void DirectoryManager::onFileAddedExternal(const QString& fileName) {
         return;
     if(isDir(fullPath))
         insertDirEntry(fullPath);
+    else if(containsFile(fullPath)) // a file moved here over a listed one also arrives as "created"
+        updateFileEntry(fullPath);
     else
         insertFileEntry(fullPath);
 }

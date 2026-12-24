@@ -788,7 +788,9 @@ QString Settings::thumbnailCacheDir() {
     return mThumbCacheDir->path() + "/";
 }
 //------------------------------------------------------------------------------
+// Recreated on demand: cache cleaners may remove it while the app runs.
 QString Settings::tmpDir() {
+    mTmpDir->mkpath(QStringLiteral("."));
     return mTmpDir->path() + "/";
 }
 //------------------------------------------------------------------------------

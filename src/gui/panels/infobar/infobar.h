@@ -16,7 +16,7 @@ class InfoBar : public QWidget
     Q_OBJECT
 
 public:
-    explicit InfoBar(QWidget *parent = nullptr);
+    explicit InfoBar(QWidget *parent = nullptr, QWidget *trailingWidget = nullptr);
     ~InfoBar() override;
 
 public slots:

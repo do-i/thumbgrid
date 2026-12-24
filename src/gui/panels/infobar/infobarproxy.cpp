@@ -45,10 +45,10 @@ void InfoBarProxy::readSettings() {
     setPalette(pal);
 }
 
-void InfoBarProxy::init() {
+void InfoBarProxy::init(QWidget *trailingWidget) {
     if(infoBar)
         return;
-    infoBar = new InfoBar(this);
+    infoBar = new InfoBar(this, trailingWidget);
     setFocusProxy(infoBar);
     layout.addWidget(infoBar);
     setLayout(&layout);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <memory>
 #include "gui/idirectoryview.h"
 #include "components/thumbnailer/thumbnailer.h"
@@ -52,6 +53,7 @@ signals:
     void fileActivated(const QString& filePath);
     void draggedOut(const QStringList&);
     void droppedInto(const QStringList&, const QString&);
+    void thumbnailProgressChanged(int percent); // -1 clears the previous folder
     void statusTextChanged(const QString& text);
 
 public slots:
@@ -73,6 +75,11 @@ private:
     std::shared_ptr<IDirectoryView> view = nullptr;
     std::shared_ptr<DirectoryModel> model = nullptr;
     Thumbnailer thumbnailer;
+    using ThumbnailTask = QPair<QString, int>;
+    QSet<ThumbnailTask> pendingThumbnails;
+    int completedThumbnails = 0;
+    void finishThumbnail(const QString &path, int size);
+    void reportThumbnailProgress();
     bool mShowDirs;
     bool mShowParentDir = false;
 

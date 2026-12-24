@@ -1,5 +1,64 @@
 #include "folderviewproxy.h"
 
+#include <QLabel>
+#include <QProgressBar>
+#include <QTimer>
+
+class ThumbnailProgress final : public QWidget {
+public:
+    ThumbnailProgress() {
+        auto *row = new QHBoxLayout(this);
+        row->setContentsMargins(0, 0, 6, 0);
+        row->setSpacing(8);
+        label.setObjectName("thumbnailProgressLabel");
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        label.setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+        bar.setObjectName("thumbnailProgressBar");
+        bar.setTextVisible(false);
+        bar.setFixedSize(84, 3);
+        row->addWidget(&label);
+        row->addWidget(&bar, 0, Qt::AlignVCenter);
+        hide();
+
+        delay.setSingleShot(true);
+        delay.setTimerType(Qt::PreciseTimer);
+        connect(&delay, &QTimer::timeout, this, [this]() {
+            setVisible(percent < 100);
+        });
+    }
+
+    void setProgress(int value) {
+        if(value == percent)
+            return;
+        percent = value;
+        if(value < 0) {
+            delay.stop();
+            hide();
+            return;
+        }
+        if(value == 100) {
+            delay.stop();
+            if(isHidden())
+                return;
+            delay.start(350);
+        } else if(isHidden()) {
+            // Fast batches should never flash the indicator.
+            if(!delay.isActive())
+                delay.start(500);
+        } else {
+            delay.stop();
+        }
+        label.setText(FolderViewProxy::tr("Thumbnails %1%").arg(value));
+        bar.setValue(value);
+    }
+
+private:
+    QLabel label;
+    QProgressBar bar;
+    QTimer delay;
+    int percent = -1;
+};
+
 FolderViewProxy::FolderViewProxy(QWidget *parent)
     : QWidget(parent),
       folderView(nullptr)
@@ -22,7 +81,8 @@ void FolderViewProxy::init() {
     ml.unlock();
     layout.addWidget(folderView.get());
     layout.addWidget(statusFooter.get());
-    statusFooter->init();
+    thumbnailProgress = new ThumbnailProgress;
+    statusFooter->init(thumbnailProgress);
     statusFooter->setStatusText(statusText);
     statusFooter->setVisible(statusFooterVisible);
     this->setFocusProxy(folderView.get());
@@ -193,6 +253,11 @@ void FolderViewProxy::setStatusText(const QString& text) {
     statusText = text;
     if(statusFooter)
         statusFooter->setStatusText(text);
+}
+
+void FolderViewProxy::setThumbnailProgress(int percent) {
+    if(thumbnailProgress)
+        thumbnailProgress->setProgress(percent);
 }
 
 void FolderViewProxy::setStatusFooterVisible(bool mode) {

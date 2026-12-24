@@ -15,7 +15,7 @@ public:
     explicit InfoBarProxy(QWidget *parent = nullptr);
     ~InfoBarProxy() override;
 
-    void init();
+    void init(QWidget *trailingWidget = nullptr);
 public slots:
     void setInfo(const QString& position, const QString& fileName, const QString& info);
     void setStatusText(const QString& text);
