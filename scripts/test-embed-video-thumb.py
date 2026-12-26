@@ -142,13 +142,25 @@ class EmbedTest(unittest.TestCase):
         mp4 = self.clip("a.mp4", "-i", red, "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic")
         self.assertEqual(self.covers(self.embed(mp4, "a.mp4", "--replace-cover"))[0]["codec_name"], "mjpeg")
         shutil.rmtree(self.output)
-        self.assertIn("Copy as-is", self.script(mp4, "--output-dir", self.output))
-        self.assertEqual((self.output / "a.mp4").read_bytes(), mp4.read_bytes())
-        shutil.rmtree(self.output)
         # misnamed, with a cover: a plain copy under the right name
         wrong = mp4.rename(self.input / "wrong.avi")
         self.script(wrong, "--output-dir", self.output)
         self.assertEqual((self.output / "wrong.mp4").read_bytes(), wrong.read_bytes())
+
+    def test_videos_with_a_cover_are_skipped_unless_copying_all(self):
+        self.clip("plain.mp4")
+        cover = ("-i", self.clips / "red.png", "-map", "0", "-map", "1", "-c", "copy", "-disposition:v:1", "attached_pic")
+        covered = self.clip("covered.mp4", *cover)
+        text = self.script(self.input, "--output-dir", self.output)
+        self.assertRegex(text, r"Skipped +\S+/covered\.mp4: already has a cover")
+        self.assertEqual([p.name for p in self.output.iterdir()], ["plain.mp4"])
+        shutil.rmtree(self.output)
+        text = self.script(self.input, "--output-dir", self.output, "--copy-all")
+        self.assertRegex(text, r"Copy as-is +\S+/covered\.mp4")
+        self.assertEqual(sorted(p.name for p in self.output.iterdir()), ["covered.mp4", "plain.mp4"])
+        copy = self.output / "covered.mp4"
+        self.assertEqual(copy.read_bytes(), covered.read_bytes())
+        self.assertEqual(copy.stat().st_mtime_ns, covered.stat().st_mtime_ns)
 
     def test_covers_are_shrunk_but_never_enlarged(self):
         for size, expected in (("160x120", (160, 120)), ("1280x720", (640, 360)), ("360x800", (288, 640))):

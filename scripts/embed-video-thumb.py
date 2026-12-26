@@ -2,7 +2,8 @@
 """Create video copies with embedded covers using FFmpeg and ffprobe.
 
 MP4, M4V, MOV and MKV keep their format; anything else becomes MKV, because it
-cannot hold a cover. Symlinked and hard-linked files are skipped.
+cannot hold a cover. Symlinked and hard-linked files are skipped, and so are
+videos that already have a cover, unless --copy-all or --replace-cover is given.
 """
 
 import argparse
@@ -157,6 +158,12 @@ def plan(source, args):
         if job.info and not job.skipped:
             relative = path.relative_to(source) if directory else Path(path.name)
             suffix = container_suffix(path, job.info)
+            # a changed suffix means thumbgrid would not find the cover in the file as it is
+            if (suffix.lower() == path.suffix.lower() and any(map(is_cover, job.info["streams"]))
+                    and not (args.copy_all or args.replace_cover or args.preview)):
+                job.skipped = "already has a cover"
+                jobs.append(job)
+                continue
             if args.preview:
                 job.output = args.preview
             elif args.output_dir:
@@ -463,7 +470,10 @@ def main():
     parser.add_argument("--output-dir", type=Path, help="output root, required for directory input")
     parser.add_argument("--recursive", action="store_true", help="include subdirectories")
     parser.add_argument("--dry-run", action="store_true", help="show planned paths and actions without writing")
-    parser.add_argument("--replace-cover", action="store_true", help="replace the cover in the output copy")
+    existing = parser.add_mutually_exclusive_group()
+    existing.add_argument("--copy-all", action="store_true",
+                          help="also copy videos that already have a cover, for a full set in the output")
+    existing.add_argument("--replace-cover", action="store_true", help="replace the cover in the output copy")
     parser.add_argument("--skip-existing", action="store_true",
                         help="skip videos whose output exists, to resume an earlier run")
     parser.add_argument("--preview", type=Path, metavar="JPEG", help="export only the candidate JPEG")
